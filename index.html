@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZodiakTalk Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@700;800&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong>ZODIAKTALK ✦ Editor</strong>
+  <div class="actions">
+    <button id="dlOne">Unduh halaman ini</button>
+    <button id="dlAll" class="primary">Unduh semua (ZIP)</button>
+  </div>
+</header>
+<main>
+  <nav id="thumbs" aria-label="Daftar halaman"></nav>
+  <section id="stage">
+    <div id="wrap"><canvas id="cv" width="1080" height="1350"></canvas></div>
+    <p class="hint">Klik teks pada gambar untuk mengubahnya langsung. Tekan Esc atau klik di luar untuk selesai.</p>
+  </section>
+  <aside>
+    <div class="box">
+      <h2 id="pageName"></h2>
+      <div id="fields"></div>
+    </div>
+    <div class="box">
+      <h2>Isi otomatis dengan AI</h2>
+      <label>Tema / judul<input id="aiTopic" placeholder="Kosongkan = pakai judul halaman 1"></label>
+      <label>Gaya bahasa<input id="aiTone" value="santai, gaul, seperti caption media sosial Indonesia"></label>
+      <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="110" value="75"></label>
+      <label>Kata sandi aplikasi<input id="aiPass" type="password" placeholder="Isi jika diatur di Vercel"></label>
+      <div class="row"><button id="aiAll" class="primary">Buat 12 zodiak</button><button id="aiOne">Zodiak ini saja</button></div>
+    </div>
+    <div class="box">
+      <h2>Upload dari Excel</h2>
+      <label class="file">Pilih file .xlsx atau .csv<input id="xl" type="file" accept=".xlsx,.csv"></label>
+      <a href="template-zodiak.xlsx" download>Unduh template Excel</a>
+    </div>
+    <div class="box">
+      <h2>Proyek</h2>
+      <div class="row"><button id="save">Simpan proyek</button><label class="btn">Buka proyek<input id="open" type="file" accept=".json" hidden></label></div>
+      <div class="row"><button id="undo" disabled>Batalkan isi massal</button><button id="reset">Kembalikan awal</button></div>
+    </div>
+    <p id="status" role="status"></p>
+  </aside>
+</main>
+<script src="vendor/jszip.min.js"></script>
+<script src="data.js"></script>
+<script src="import.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
