@@ -1,16 +1,15 @@
 // Fungsi serverless Vercel: membuat teks zodiak memakai Google Gemini.
-// Environment variable: GEMINI_API_KEY (wajib), APP_PASSWORD (disarankan), GEMINI_MODEL (opsional)
+// Environment variable: GEMINI_API_KEY (wajib), GEMINI_MODEL (opsional). Hanya untuk pengguna yang sudah login.
+import { sessionUser } from '../lib/auth.js';
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Gunakan metode POST.' });
+  if (!sessionUser(req.headers.cookie)) return res.status(401).json({ error: 'Sesi berakhir. Silakan login lagi.' });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Vercel.' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  if (process.env.APP_PASSWORD && body.password !== process.env.APP_PASSWORD)
-    return res.status(401).json({ error: 'Kata sandi aplikasi salah.' });
-
   const signs = Array.isArray(body.signs) ? [...new Set(body.signs.filter(s => SIGNS.includes(s)))] : [];
   const topic = String(body.topic || '').slice(0, 200).trim();
   const tone = String(body.tone || 'santai').slice(0, 200);

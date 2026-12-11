@@ -16,12 +16,18 @@ function clean(d){
     if(Number.isFinite(x.size)) s.signs[id].size=x.size;}
   return s;
 }
-let state; try{state=clean(JSON.parse(localStorage.getItem(KEY)))}catch{state=defaults()}
+let state=defaults(), current=null; // current = proyek yang sedang dibuka
 let page=0, backup=null, img={}, overflow={};
 const cv=$('#cv'), ctx=cv.getContext('2d');
 const pages=['cover',...IDS,'closing'];
 const status=m=>$('#status').textContent=m;
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}};
+let saved='';
+function persist(){
+  if(!current) return;
+  const json=JSON.stringify(state); if(json===saved) return;
+  if(Store.update(current,{data:JSON.parse(json)})) saved=json;
+  else status('Gagal menyimpan: penyimpanan browser penuh atau diblokir. Unduh cadangan proyek.');
+}
 
 const load=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{img[n]=i;ok()};i.onerror=()=>no(new Error('Gagal memuat '+n));i.src=`assets/${n}.png`});
 const HEAD='"League Spartan", Poppins, sans-serif', COVER='Outfit, "League Spartan", Poppins, sans-serif';
@@ -189,18 +195,21 @@ $('#reset').onclick=()=>{if(!confirm('Kembalikan semua halaman ke isi awal?'))re
 
 async function generate(ids){
   const topic=($('#aiTopic').value.trim()||state.title.replace(/\s+/g,' ')).trim();
+  const owner=current;
   const btns=[$('#aiAll'),$('#aiOne')]; btns.forEach(b=>b.disabled=true); status('AI sedang menulis…');
   try{
     const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({topic,tone:$('#aiTone').value,words:+$('#aiWords').value,signs:ids,password:$('#aiPass').value})});
+      body:JSON.stringify({topic,tone:$('#aiTone').value,words:+$('#aiWords').value,signs:ids})});
+    if(res.status===401) return toLogin();
     const data=await res.json().catch(()=>null);
     if(!res.ok||!data?.items) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}). Pastikan sudah di-deploy ke Vercel.`);
+    if(current!==owner) return;
     snapshot(); let n=0;
     for(const id of ids) if(typeof data.items[id]==='string'&&data.items[id].trim()){state.signs[id].text=data.items[id].trim();state.signs[id].size=0;n++}
     // tema baru dari kolom AI ikut menjadi judul
     const typed=$('#aiTopic').value.trim(); if(typed&&ids.length===IDS.length){state.title=typed;state.header=''}
     panel();render(true);status(`${n} dari ${ids.length} teks terisi. Periksa dulu sebelum diunggah.`);
-  }catch(e){status(e.message)}
+  }catch(e){if(current===owner)status(e.message)}
   finally{btns.forEach(b=>b.disabled=false);const p=pages[page];$('#aiOne').disabled=p==='cover'||p==='closing'}
 }
 $('#aiAll').onclick=()=>generate(IDS);
@@ -209,8 +218,10 @@ $('#aiOne').onclick=()=>generate([pages[page]]);
 const ALIAS={sagitarius:'sagittarius',kaprikornus:'capricorn',capricornus:'capricorn',akuarius:'aquarius',skorpio:'scorpio',kanser:'cancer'};
 $('#xl').onchange=async ev=>{
   const f=ev.target.files[0]; if(!f)return;
+  const owner=current;
   try{
-    const rows=await readTable(f), next=clean(JSON.parse(JSON.stringify(state))); let n=0, other=0, newTitle=false, newHeader=false;
+    const rows=await readTable(f); if(current!==owner){ev.target.value='';return}
+    const next=clean(JSON.parse(JSON.stringify(state))); let n=0, other=0, newTitle=false, newHeader=false;
     for(const r of rows){
       const k=String(r[0]??'').trim().toLowerCase(), v=String(r[1]??'').replace(/\r/g,'').trim(); if(!v)continue;
       const id=ALIAS[k]||k;
@@ -240,18 +251,156 @@ $('#dlAll').onclick=async()=>{
     status(long.length?'ZIP diunduh. Teks kepanjangan di: '+long.join(', '):'ZIP berisi 14 halaman sudah diunduh.');
   }catch(e){status(e.message)}
 };
-$('#save').onclick=()=>download(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}),'proyek-zodiaktalk.json');
+$('#save').onclick=()=>download(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}),(Store.get(current)?.name.replace(/[^\w-]+/g,'-')||'proyek')+'.json');
 $('#open').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!d.signs)throw 0;snapshot();state=clean(d);panel();render(true);status('Proyek dibuka.')}catch{status('File proyek tidak valid.')}ev.target.value=''};
+  const owner=current;
+  try{const d=JSON.parse(await f.text());if(current!==owner){ev.target.value='';return}if(!d.signs)throw 0;snapshot();state=clean(d);panel();render(true);status('Cadangan dimuat ke proyek ini.')}catch{status('File proyek tidak valid.')}ev.target.value=''};
+
+// ---- Akun ----
+const toLogin=()=>location.replace('/login.html');
+async function checkSession(){
+  const r=await fetch('/api/me',{cache:'no-store'});
+  if(r.status===401){toLogin();return null}
+  if(!r.ok) throw new Error('Server login tidak tersedia (kode '+r.status+').');
+  return (await r.json()).user;
+}
+let me=null;
+async function recheck(){
+  if(!me||document.visibilityState!=='visible') return;
+  try{const u=await checkSession(); if(u&&u!==me) location.reload()}catch{}
+}
+document.addEventListener('visibilitychange',recheck);
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+document.querySelectorAll('.logout').forEach(b=>b.onclick=async()=>{
+  closeInline();
+  try{const r=await fetch('/api/logout',{method:'POST'});if(!r.ok)throw 0;toLogin()}
+  catch{alert('Gagal keluar. Periksa koneksi lalu coba lagi.')}
+});
+
+// ---- Dashboard & navigasi ----
+let filter='all';
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const tanggal=v=>new Date(v).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const open_=id=>location.hash='#/p/'+id;
+
+function coverThumb(data){
+  const t=el('canvas',{width:324,height:405}), c=t.getContext('2d'), keep=state;
+  state=clean(data); c.setTransform(.3,0,0,.3,0,0); draw(c,0); state=keep; return t;
+}
+function uploadBadge(p){return el('span',{className:'badge '+(p.uploaded?'done':'draft'),textContent:p.uploaded?'✓ Sudah diupload · '+tanggal(p.uploaded):'● Belum diupload'})}
+
+function askUpload(id){
+  const p=Store.get(id); if(!p) return;
+  $('#upName').textContent=p.name; $('#upDate').value=p.uploaded||today(); $('#upLink').value=p.link;
+  $('#upUndo').hidden=!p.uploaded; $('#upDialog').dataset.id=id; $('#upDialog').showModal();
+}
+function refresh(){current?editorHeader():dashboard()}
+function saveUpload(patch){
+  if(!Store.update($('#upDialog').dataset.id,patch,false)) alert('Status gagal disimpan di browser ini.');
+  $('#upDialog').close(); refresh();
+}
+$('#upForm').onsubmit=e=>{e.preventDefault();saveUpload({uploaded:$('#upDate').value||today(),link:$('#upLink').value.trim()})};
+$('#upUndo').onclick=()=>saveUpload({uploaded:null,link:''});
+
+function card(p){
+  const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,onclick:fn,className:cls});
+  const preview=btn('',()=>open_(p.id),'preview'); preview.setAttribute('aria-label','Buka '+p.name); preview.append(coverThumb(p.data));
+  const info=el('div',{className:'info'},uploadBadge(p),el('h3',{textContent:p.name}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
+  if(/^https?:\/\//i.test(p.link)) info.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
+  info.append(
+    el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
+    el('div',{className:'row minor'},
+      btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
+      btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
+      btn('Hapus',()=>{if(confirm(`Hapus proyek "${p.name}"? Tindakan ini tidak bisa dibatalkan.`)){Store.remove(p.id);dashboard()}},'danger')));
+  return el('article',{className:'card'},preview,info);
+}
+function dashboard(){
+  const all=Store.all().sort((a,b)=>b.updated-a.updated), done=all.filter(p=>p.uploaded).length;
+  $('#nAll').textContent=all.length; $('#nDraft').textContent=all.length-done; $('#nDone').textContent=done;
+  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));
+  const last=all[0]; $('#resume').hidden=!last;
+  if(last){$('#resume').textContent='Lanjutkan: '+last.name;$('#resume').onclick=()=>open_(last.id)}
+  const q=$('#search').value.trim().toLowerCase();
+  const list=all.filter(p=>(filter==='all'||(filter==='done')===!!p.uploaded)&&(p.name+' '+(p.data?.title||'')).toLowerCase().includes(q));
+  $('#list').replaceChildren(...list.map(card));
+  $('#empty').hidden=!!list.length;
+  $('#empty').textContent=all.length?'Tidak ada proyek yang cocok.':'Belum ada proyek. Klik "Buat proyek baru" untuk memulai.';
+}
+$('#search').oninput=dashboard;
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;dashboard()});
+
+$('#new').onclick=()=>{$('#newForm').reset();$('#newDialog').showModal()};
+$('#newForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('#newName').value.trim(); if(!name) return $('#newName').focus();
+  const data=defaults(), title=$('#newTitle').value.trim();
+  if(title) data.title=title.toUpperCase();
+  if($('#newStart').value==='blank') for(const id of IDS) data.signs[id].text='';
+  const p=Store.add(name,data);
+  if(!p) return alert('Proyek gagal disimpan. Penyimpanan browser penuh atau diblokir.');
+  $('#newDialog').close(); open_(p.id);
+};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+$('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.all()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);
+$('#restore').onchange=async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  try{
+    const d=JSON.parse(await f.text());
+    const items=Array.isArray(d.projects)?d.projects:d.signs?[{name:f.name.replace(/\.json$/i,''),data:d}]:[];
+    let n=0;
+    for(const p of items) if(p?.data?.signs&&Store.add(String(p.name||'Proyek').slice(0,80),clean(p.data),{uploaded:p.uploaded,link:p.link})) n++;
+    alert(n?`${n} proyek ditambahkan.`:'Tidak ada proyek yang bisa dipulihkan.');
+  }catch{alert('File cadangan tidak valid.')}
+  ev.target.value=''; dashboard();
+};
+
+function editorHeader(){
+  const p=Store.get(current); if(!p) return;
+  $('#projName').value=p.name;
+  $('#upBtn').textContent=p.uploaded?'✓ Sudah diupload':'Tandai sudah diupload';
+  $('#upBtn').classList.toggle('done',!!p.uploaded);
+}
+$('#upBtn').onclick=()=>{closeInline();askUpload(current)};
+$('#projName').onchange=e=>{const n=e.target.value.trim();if(n)Store.update(current,{name:n.slice(0,80)});editorHeader()};
+
+function route(){
+  closeInline();
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  const id=location.hash.match(/^#\/p\/([\w-]+)$/)?.[1], p=id&&Store.get(id);
+  if(id&&!p){location.hash='#/';return}
+  current=null; backup=null; $('#undo').disabled=true; status('');
+  document.body.dataset.view=p?'editor':'home';
+  if(p){
+    state=clean(p.data); saved=JSON.stringify(state); current=id;
+    $('#aiTopic').value=''; editorHeader(); go(0); render(true);
+  }else dashboard();
+}
+addEventListener('hashchange',route);
+// Perubahan dari tab lain
+addEventListener('storage',e=>{
+  if(e.key!==Store.KEY) return;
+  if(!current) return dashboard();
+  const p=Store.get(current);
+  if(!p) {current=null;location.hash='#/';return}
+  closeInline(); state=clean(p.data); saved=JSON.stringify(state); editorHeader(); panel(); render(true);
+});
 
 const names=['logo-cover','script','logo-footer','closing',...IDS.flatMap(i=>['icon-'+i,'wm-'+i])];
 (async()=>{
-  try{await Promise.all(names.map(load))}catch(e){status(e.message);return}
+  try{me=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}
+  if(!me) return;
+  Store.use(me); document.querySelectorAll('.who').forEach(s=>s.textContent=me);
+  try{await Promise.all(names.map(load))}catch(e){alert(e.message);return}
   const fonts=['800 40px "League Spartan"','800 40px Outfit','600 40px Outfit','400 36px Poppins','300 23px Poppins','italic 300 23px Poppins'];
   const loading=Promise.allSettled(fonts.map(f=>document.fonts.load(f)));
   await Promise.race([loading,new Promise(r=>setTimeout(r,4000))]);
-  go(0);render(true);
-  document.fonts.ready.then(()=>render(true)); loading.then(()=>render(true));
+  // Pindahkan pekerjaan dari versi sebelumnya (satu proyek) ke daftar proyek
+  Store.migrate(KEY,clean);
+  route();
+  loading.then(()=>current?render(true):dashboard());
   document.body.dataset.ready='1';
 })();
 })();

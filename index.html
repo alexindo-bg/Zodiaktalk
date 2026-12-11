@@ -6,12 +6,56 @@
 <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@700;800&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-view="loading">
+<p id="boot" role="status">Memuat…</p>
+<section id="home">
+  <header>
+    <strong>ZODIAKTALK ✦ Dashboard</strong>
+    <div class="actions"><span class="who"></span><button class="logout" type="button">Keluar</button><button id="backup">Cadangkan semua</button><label class="btn">Pulihkan cadangan<input id="restore" type="file" accept=".json" hidden></label></div>
+  </header>
+  <div class="dash">
+    <div class="hero">
+      <div><h1>Proyek kamu</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
+      <div class="actions"><button id="new" class="primary">+ Buat proyek baru</button><button id="resume" hidden></button></div>
+    </div>
+    <div class="stats">
+      <button data-filter="all"><b id="nAll">0</b>Semua proyek</button>
+      <button data-filter="draft"><b id="nDraft">0</b>Belum diupload</button>
+      <button data-filter="done"><b id="nDone">0</b>Sudah diupload</button>
+    </div>
+    <input id="search" type="search" placeholder="Cari nama atau judul proyek" aria-label="Cari proyek">
+    <div id="list"></div>
+    <p id="empty" hidden></p>
+    <p class="note">Proyek tersimpan di browser dan perangkat ini saja. Cadangkan secara berkala.</p>
+  </div>
+</section>
+
+<dialog id="newDialog">
+  <form id="newForm">
+    <h2>Proyek baru</h2>
+    <label>Nama proyek<input id="newName" required maxlength="80" placeholder="Contoh: Minggu 1 Desember"></label>
+    <label>Judul sampul (opsional, Enter = baris baru)<textarea id="newTitle" rows="3" placeholder="KENDALA ZODIAK&#10;DALAM&#10;PERCINTAAN"></textarea></label>
+    <label>Mulai dari<select id="newStart"><option value="blank">Teks zodiak kosong (isi dengan AI atau Excel)</option><option value="sample">Contoh teks "Kendala Zodiak Dalam Percintaan"</option></select></label>
+    <div class="row"><button class="primary">Buat proyek</button><button type="button" data-close>Batal</button></div>
+  </form>
+</dialog>
+<dialog id="upDialog">
+  <form id="upForm">
+    <h2>Status upload</h2>
+    <p class="note" id="upName"></p>
+    <label>Tanggal diupload<input id="upDate" type="date" required></label>
+    <label>Link postingan (opsional)<input id="upLink" type="url" placeholder="https://www.instagram.com/p/..."></label>
+    <div class="row"><button class="primary">Simpan: sudah diupload</button><button type="button" id="upUndo">Jadikan belum diupload</button><button type="button" data-close>Batal</button></div>
+  </form>
+</dialog>
+
+<section id="editor">
 <header>
-  <strong>ZODIAKTALK ✦ Editor</strong>
+  <div class="actions"><a class="btn" href="#/">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
   <div class="actions">
+    <button id="upBtn"></button>
     <button id="dlOne">Unduh halaman ini</button>
-    <button id="dlAll" class="primary">Unduh semua (ZIP)</button>
+    <button id="dlAll" class="primary">Unduh semua (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
   </div>
 </header>
 <main>
@@ -30,7 +74,6 @@
       <label>Tema / judul<input id="aiTopic" placeholder="Kosongkan = pakai judul halaman 1"></label>
       <label>Gaya bahasa<input id="aiTone" value="santai, gaul, seperti caption media sosial Indonesia"></label>
       <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="110" value="75"></label>
-      <label>Kata sandi aplikasi<input id="aiPass" type="password" placeholder="Isi jika diatur di Vercel"></label>
       <div class="row"><button id="aiAll" class="primary">Buat 12 zodiak</button><button id="aiOne">Zodiak ini saja</button></div>
     </div>
     <div class="box">
@@ -39,16 +82,19 @@
       <a href="template-zodiak.xlsx" download>Unduh template Excel</a>
     </div>
     <div class="box">
-      <h2>Proyek</h2>
-      <div class="row"><button id="save">Simpan proyek</button><label class="btn">Buka proyek<input id="open" type="file" accept=".json" hidden></label></div>
+      <h2>Cadangan proyek ini</h2>
+      <p class="note">Perubahan tersimpan otomatis.</p>
+      <div class="row"><button id="save">Unduh cadangan</button><label class="btn">Muat cadangan<input id="open" type="file" accept=".json" hidden></label></div>
       <div class="row"><button id="undo" disabled>Batalkan isi massal</button><button id="reset">Kembalikan awal</button></div>
     </div>
     <p id="status" role="status"></p>
   </aside>
 </main>
+</section>
 <script src="vendor/jszip.min.js"></script>
 <script src="data.js"></script>
 <script src="import.js"></script>
+<script src="store.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
