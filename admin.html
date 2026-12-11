@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin ZodiakTalk</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eee;vertical-align:middle}
+td.act{white-space:nowrap}td.act button{font-size:12px;padding:4px 10px;margin:2px 2px 2px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.mode{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #ddd;border-radius:12px;margin-bottom:8px;cursor:pointer}
+.mode input{width:auto;margin:4px 0 0}.mode b{display:block}.mode span{color:#666;font-size:12px}
+code.c{font:600 13px ui-monospace,monospace;background:#f3f3f3;padding:2px 6px;border-radius:6px}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#eee}.tag.ok{background:#d8f5df;color:#10662d}.tag.bad{background:#ffe0e0;color:#8a1020}
+#cf{margin-bottom:14px}
+.banner{background:#fff0c9;color:#5c3d00;padding:12px 14px;border-radius:12px;margin-bottom:12px}
+</style>
+</head>
+<body data-view="admin">
+<header><div class="actions"><a class="btn" href="/">← Dashboard</a><strong>Admin</strong></div><span id="who" class="who"></span></header>
+<div class="wrap">
+  <div id="banner"></div>
+  <div class="box" id="modeBox">
+    <h2>Pendaftaran</h2>
+    <label class="mode"><input type="radio" name="mode" value="referral"><div><b>Dengan kode referral</b><span>Hanya yang punya kode aktif yang bisa daftar.</span></div></label>
+    <label class="mode"><input type="radio" name="mode" value="open"><div><b>Terbuka</b><span>Siapa pun yang membuka alamat ini bisa daftar tanpa kode.</span></div></label>
+    <label class="mode"><input type="radio" name="mode" value="closed"><div><b>Ditutup</b><span>Tidak ada pendaftaran baru. Akun yang sudah ada tetap bisa masuk.</span></div></label>
+  </div>
+  <div class="box">
+    <h2 id="formTitle">Buat kode referral</h2>
+    <form id="cf">
+      <div class="grid">
+        <label>Kode (kosong = acak)<input id="fCode" maxlength="32" autocapitalize="characters"></label>
+        <label>Catatan<input id="fLabel" maxlength="60" placeholder="Contoh: teman kantor"></label>
+        <label>Batas pakai (0 = tanpa batas)<input id="fMax" type="number" min="0" max="100000" value="1"></label>
+        <label>Berlaku sampai<input id="fExp" type="date"></label>
+      </div>
+      <div class="row"><button class="primary" id="fBtn">Buat kode</button><button type="button" id="fCancel" hidden>Batal ubah</button></div>
+    </form>
+    <div class="scroll"><table><thead><tr><th>Kode</th><th>Catatan</th><th>Terpakai</th><th>Sampai</th><th>Status</th><th></th></tr></thead><tbody id="codes"></tbody></table></div>
+    <p class="note" id="noCodes" hidden>Belum ada kode referral.</p>
+  </div>
+  <div class="box">
+    <h2>Pengguna terdaftar</h2>
+    <div class="scroll"><table><thead><tr><th>Nama</th><th>Daftar</th><th>Kode</th><th>Status</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+    <p class="note" id="noUsers" hidden>Belum ada pengguna yang mendaftar sendiri.</p>
+    <p class="note">Akun dari APP_USERS di Vercel tidak tampil di sini. Perubahan status berlaku paling lambat sekitar 20 detik.</p>
+  </div>
+  <p id="msg" role="status"></p>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const say=m=>{$('#msg').textContent=m||''};
+const bangkok=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());
+const fmt=v=>v?new Date(v).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'-';
+let data=null, editing=null;
+
+async function api(action,body={}){
+  const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,action})});
+  if(r.status===401){location.replace('/login.html');throw new Error('Sesi berakhir.')}
+  const d=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error(d?.error||`Gagal (kode ${r.status})`);
+  return d;
+}
+async function run(fn){say('');try{await fn();await load()}catch(e){say(e.message)}}
+const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,className:cls,onclick:fn});
+
+function status(c){
+  if(!c.active) return ['Nonaktif','bad'];
+  if(c.expires&&bangkok()>c.expires) return ['Kedaluwarsa','bad'];
+  if(c.max>0&&c.uses>=c.max) return ['Habis','bad'];
+  return ['Aktif','ok'];
+}
+function startEdit(c){
+  editing=c.code;$('#formTitle').textContent='Ubah kode '+c.code;$('#fBtn').textContent='Simpan perubahan';
+  $('#fCode').value=c.code;$('#fCode').disabled=true;$('#fLabel').value=c.label||'';$('#fMax').value=c.max;$('#fExp').value=c.expires||'';
+  $('#fCancel').hidden=false;$('#cf').scrollIntoView({behavior:'smooth'});
+}
+function resetForm(){
+  editing=null;$('#formTitle').textContent='Buat kode referral';$('#fBtn').textContent='Buat kode';$('#cf').reset();$('#fMax').value=1;$('#fCode').disabled=false;$('#fCancel').hidden=true;
+}
+$('#fCancel').onclick=resetForm;
+$('#cf').onsubmit=e=>{
+  e.preventDefault();
+  const body={label:$('#fLabel').value,max:$('#fMax').value===''?0:+$('#fMax').value,expires:$('#fExp').value};
+  run(async()=>{
+    if(editing) await api('updateCode',{...body,code:editing});
+    else{const r=await api('createCode',{...body,code:$('#fCode').value});say('Kode dibuat: '+r.code)}
+    resetForm();
+  });
+};
+const link=c=>`${location.origin}/login.html?kode=${encodeURIComponent(c)}`;
+
+function render(){
+  $('#banner').replaceChildren(...(data.dbReady?[]:[el('div',{className:'banner',textContent:'Database belum terhubung, jadi pendaftaran tidak berfungsi. Pasang Upstash Redis dari Marketplace Vercel (lihat README), lalu Redeploy.'})]));
+  document.querySelectorAll('input[name=mode]').forEach(i=>{i.checked=i.value===data.mode;i.disabled=!data.dbReady});
+  $('#codes').replaceChildren(...data.codes.map(c=>{
+    const [t,k]=status(c);
+    return el('tr',{},
+      el('td',{},el('code',{className:'c',textContent:c.code})),
+      el('td',{textContent:c.label||'-'}),
+      el('td',{textContent:`${c.uses} / ${c.max>0?c.max:'∞'}`}),
+      el('td',{textContent:c.expires?fmt(c.expires+'T00:00:00'):'-'}),
+      el('td',{},el('span',{className:'tag '+k,textContent:t})),
+      el('td',{className:'act'},
+        btn('Salin tautan',async()=>{try{await navigator.clipboard.writeText(link(c.code));say('Tautan disalin.')}catch{prompt('Salin tautan ini:',link(c.code))}}),
+        btn('Ubah',()=>startEdit(c)),
+        btn(c.active?'Nonaktifkan':'Aktifkan',()=>run(()=>api('updateCode',{code:c.code,active:!c.active}))),
+        btn('Hapus',()=>{if(confirm(`Hapus kode ${c.code}? Pengguna yang sudah daftar tidak terhapus.`))run(()=>api('deleteCode',{code:c.code}))},'danger')));
+  }));
+  $('#noCodes').hidden=!!data.codes.length;
+  $('#users').replaceChildren(...data.users.map(u=>el('tr',{},
+    el('td',{textContent:u.name}),
+    el('td',{textContent:fmt(u.created)}),
+    el('td',{textContent:u.ref||'-'}),
+    el('td',{},el('span',{className:'tag '+(u.disabled?'bad':'ok'),textContent:u.disabled?'Nonaktif':'Aktif'})),
+    el('td',{className:'act'},
+      btn(u.disabled?'Aktifkan':'Nonaktifkan',()=>run(()=>api('setUserDisabled',{name:u.name,disabled:!u.disabled}))),
+      btn('Reset sandi',()=>{const p=prompt(`Kata sandi baru untuk ${u.name} (minimal 8 karakter):`);if(p)run(async()=>{await api('resetPassword',{name:u.name,password:p});say('Kata sandi diganti. Sesi lama pengguna itu berakhir.')})}),
+      btn('Hapus',()=>{if(confirm(`Hapus akun ${u.name}? Tidak bisa dibatalkan.`))run(()=>api('deleteUser',{name:u.name}))},'danger')))));
+  $('#noUsers').hidden=!!data.users.length;
+}
+document.querySelectorAll('input[name=mode]').forEach(i=>i.onchange=()=>run(async()=>{await api('setMode',{mode:i.value});say('Pengaturan pendaftaran disimpan.')}));
+async function load(){data=await api('overview');render()}
+(async()=>{
+  try{const me=await (await fetch('/api/me',{cache:'no-store'})).json();$('#who').textContent=me.user||''}catch{}
+  try{await load()}catch(e){say(e.message)}
+})();
+</script>
+</body>
+</html>

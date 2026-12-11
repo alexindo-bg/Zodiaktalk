@@ -5,40 +5,83 @@
 <title>Masuk ZodiakTalk</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#000;font:14px/1.5 Poppins,system-ui,sans-serif;color:#141414}
-form{width:min(380px,100%);background:#fff;border-radius:20px;padding:28px}
-h1{margin:0;font-size:24px}p{margin:4px 0 20px;color:#666}
+.card{width:min(380px,100%);background:#fff;border-radius:20px;padding:28px}
+h1{margin:0;font-size:24px}p{margin:4px 0 16px;color:#666}
+.tabs{display:flex;gap:4px;background:#eee;border-radius:99px;padding:4px;margin-bottom:18px}
+.tabs button{flex:1;padding:8px;border:0;border-radius:99px;background:none;font:500 13px inherit;font-family:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{background:#111;color:#fff}
 label{display:block;font-size:12px;color:#555;margin-bottom:12px}
 input{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid #ccc;border-radius:10px;font:inherit}
 label.show{display:flex;gap:8px;align-items:center}label.show input{width:auto;margin:0}
-button{width:100%;padding:12px;border:0;border-radius:99px;background:#111;color:#fff;font:600 14px inherit;font-family:inherit;cursor:pointer}
-button:disabled{opacity:.5}
+small{display:block;color:#777;margin-top:3px}
+.go{width:100%;padding:12px;border:0;border-radius:99px;background:#111;color:#fff;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.go:disabled{opacity:.5}
 #msg{margin:12px 0 0;color:#b00020;text-align:center}
 </style>
 </head>
 <body>
-<form id="f" method="post" action="/api/login">
+<div class="card">
   <h1>ZODIAKTALK ✦</h1>
-  <p>Masuk untuk mengelola proyek.</p>
-  <label>Nama pengguna<input id="u" autocomplete="username" autocapitalize="none" required autofocus></label>
-  <label>Kata sandi<input id="p" type="password" autocomplete="current-password" required></label>
-  <label class="show"><input id="s" type="checkbox">Tampilkan kata sandi</label>
-  <button id="b">Masuk</button>
+  <p id="sub">Masuk untuk mengelola proyek.</p>
+  <div class="tabs" id="tabs" role="tablist" hidden>
+    <button id="tl" type="button" role="tab" aria-selected="true">Masuk</button>
+    <button id="tr" type="button" role="tab" aria-selected="false">Daftar</button>
+  </div>
+  <form id="fl">
+    <label>Nama pengguna<input id="u" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Kata sandi<input id="p" class="pw" type="password" autocomplete="current-password" required></label>
+    <button class="go" id="b">Masuk</button>
+  </form>
+  <form id="fr" hidden>
+    <label>Nama pengguna<input id="ru" autocomplete="username" autocapitalize="none" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,29}"><small>3-30 karakter: huruf, angka, titik, garis bawah, strip.</small></label>
+    <label>Kata sandi<input id="rp" class="pw" type="password" autocomplete="new-password" required minlength="8" maxlength="200"><small>Minimal 8 karakter.</small></label>
+    <label>Ulangi kata sandi<input id="rp2" class="pw" type="password" autocomplete="new-password" required></label>
+    <label id="codeBox">Kode referral<input id="rc" autocapitalize="characters" autocomplete="off" maxlength="32"></label>
+    <button class="go" id="rb">Daftar</button>
+  </form>
+  <label class="show" style="margin:12px 0 0"><input id="s" type="checkbox">Tampilkan kata sandi</label>
   <div id="msg" role="alert"></div>
-</form>
+</div>
 <script>
 const $=i=>document.getElementById(i);
-$('s').onchange=()=>$('p').type=$('s').checked?'text':'password';
-$('f').onsubmit=async e=>{
-  e.preventDefault(); $('b').disabled=true; $('msg').textContent='';
+function tab(reg){
+  $('fl').hidden=reg;$('fr').hidden=!reg;
+  $('tl').setAttribute('aria-selected',!reg);$('tr').setAttribute('aria-selected',reg);
+  $('sub').textContent=reg?'Buat akun baru.':'Masuk untuk mengelola proyek.';$('msg').textContent='';
+  (reg?$('ru'):$('u')).focus();
+}
+$('tl').onclick=()=>tab(false);$('tr').onclick=()=>tab(true);
+$('s').onchange=()=>document.querySelectorAll('.pw').forEach(i=>i.type=$('s').checked?'text':'password');
+async function post(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return {r,d:await r.json().catch(()=>null)};
+}
+async function submit(btn,url,body){
+  btn.disabled=true;$('msg').textContent='';
   try{
-    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value,password:$('p').value})});
+    const {r,d}=await post(url,body);
     if(r.ok) return location.replace('/');
-    const d=await r.json().catch(()=>null);
-    $('msg').textContent=d?.error||`Login tidak tersedia (kode ${r.status}).`;
+    $('msg').textContent=d?.error||`Layanan tidak tersedia (kode ${r.status}).`;
   }catch{$('msg').textContent='Tidak bisa terhubung ke server.'}
-  $('b').disabled=false;
+  btn.disabled=false;
+}
+$('fl').onsubmit=e=>{e.preventDefault();submit($('b'),'/api/login',{username:$('u').value,password:$('p').value})};
+$('fr').onsubmit=e=>{
+  e.preventDefault();
+  if($('rp').value!==$('rp2').value){$('msg').textContent='Kata sandi dan pengulangannya tidak sama.';return}
+  submit($('rb'),'/api/register',{username:$('ru').value,password:$('rp').value,code:$('rc').value});
 };
+(async()=>{
+  const kode=new URLSearchParams(location.search).get('kode');
+  try{
+    const m=(await (await fetch('/api/register')).json()).mode;
+    if(m==='closed') return;
+    $('tabs').hidden=false; $('codeBox').hidden=m!=='referral';
+    if(kode){ $('rc').value=kode.slice(0,32); tab(true); }
+  }catch{}
+})();
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Gunakan metode POST.' });
-  if (!sessionUser(req.headers.cookie)) return res.status(401).json({ error: 'Sesi berakhir. Silakan login lagi.' });
+  if (!(await sessionUser(req.headers.cookie))) return res.status(401).json({ error: 'Sesi berakhir. Silakan login lagi.' });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Vercel.' });
 

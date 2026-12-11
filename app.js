@@ -262,12 +262,12 @@ async function checkSession(){
   const r=await fetch('/api/me',{cache:'no-store'});
   if(r.status===401){toLogin();return null}
   if(!r.ok) throw new Error('Server login tidak tersedia (kode '+r.status+').');
-  return (await r.json()).user;
+  return await r.json(); // { user, admin }
 }
 let me=null;
 async function recheck(){
   if(!me||document.visibilityState!=='visible') return;
-  try{const u=await checkSession(); if(u&&u!==me) location.reload()}catch{}
+  try{const d=await checkSession(); if(d&&d.user!==me) location.reload()}catch{}
 }
 document.addEventListener('visibilitychange',recheck);
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
@@ -390,8 +390,9 @@ addEventListener('storage',e=>{
 
 const names=['logo-cover','script','logo-footer','closing',...IDS.flatMap(i=>['icon-'+i,'wm-'+i])];
 (async()=>{
-  try{me=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}
-  if(!me) return;
+  let sess; try{sess=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}
+  if(!sess) return;
+  me=sess.user; document.querySelectorAll('.adminlink').forEach(a=>a.hidden=!sess.admin);
   Store.use(me); document.querySelectorAll('.who').forEach(s=>s.textContent=me);
   try{await Promise.all(names.map(load))}catch(e){alert(e.message);return}
   const fonts=['800 40px "League Spartan"','800 40px Outfit','600 40px Outfit','400 36px Poppins','300 23px Poppins','italic 300 23px Poppins'];
