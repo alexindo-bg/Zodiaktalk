@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       const sources = Object.fromEntries(SIGNS.filter(s => typeof src[s] === 'string' && src[s].trim()).map(s => [s, src[s].slice(0, 600)]));
       const keys = scope === 'sign' ? Object.keys(sources) : ['caption'];
       if (!keys.length) return res.status(400).json({ error: 'Belum ada teks zodiak sebagai bahan caption.' });
-      const max = scope === 'sign' ? 600 : platform === 'tiktok' ? 400 : 2000;
+      const max = scope === 'sign' ? 250 : platform === 'tiktok' ? 250 : 400;
       const tidy = s => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
       const bad = o => keys.filter(k => captionProblems(o[k]).length);
       let items = await gemini(captionPrompt(platform, scope, topic, sources), keys, key, model);
