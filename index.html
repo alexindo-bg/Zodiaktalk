@@ -18,6 +18,12 @@
       <div><h1>Proyek kamu</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
       <div class="actions"><button id="new" class="primary">+ Buat proyek baru</button><button id="resume" hidden></button></div>
     </div>
+    <div id="drop" class="drop">
+      <div><b>Upload template Excel/CSV</b><p>Bisa banyak file sekaligus. Tiap file (atau tiap lembar di dalam satu file Excel) otomatis menjadi satu proyek, tanpa klik "Buat proyek".</p>
+      <p class="links"><a href="template-zodiak.xlsx" download>Template Instagram</a> · <a href="template-tiktok.xlsx" download>Template TikTok</a></p></div>
+      <label class="btn primary">Pilih file<input id="bulk" type="file" accept=".xlsx,.csv" multiple hidden></label>
+    </div>
+    <div id="importResult" class="result" hidden></div>
     <div class="stats">
       <button data-filter="all"><b id="nAll">0</b>Semua proyek</button>
       <button data-filter="draft"><b id="nDraft">0</b>Belum diupload</button>
@@ -35,9 +41,23 @@
     <h2>Proyek baru</h2>
     <label>Nama proyek<input id="newName" required maxlength="80" placeholder="Contoh: Minggu 1 Desember"></label>
     <label>Judul sampul (opsional, Enter = baris baru)<textarea id="newTitle" rows="3" placeholder="KENDALA ZODIAK&#10;DALAM&#10;PERCINTAAN"></textarea></label>
-    <label>Mulai dari<select id="newStart"><option value="blank">Teks zodiak kosong (isi dengan AI atau Excel)</option><option value="sample">Contoh teks "Kendala Zodiak Dalam Percintaan"</option></select></label>
+    <fieldset><legend>Format</legend>
+      <label class="opt"><input type="radio" name="newFormat" value="tiktok" checked>TikTok 1080×1080 (1 kalimat per zodiak)</label>
+      <label class="opt"><input type="radio" name="newFormat" value="instagram">Instagram 1080×1350 (paragraf)</label>
+    </fieldset>
+    <label class="opt"><input id="newWm" type="checkbox" checked>Pakai watermark bawah (ZODIAKTALK dan Connect with Unveils!)</label>
+    <label>Mulai dari<select id="newStart"><option value="blank">Teks zodiak kosong (isi dengan AI atau Excel)</option><option value="sample">Contoh teks sesuai format</option></select></label>
     <div class="row"><button class="primary">Buat proyek</button><button type="button" data-close>Batal</button></div>
   </form>
+</dialog>
+<dialog id="thDialog" class="wide">
+  <h2 id="thTitle">Ringkasan Threads</h2>
+  <p class="note">Threads membatasi 500 karakter per post. Jika ringkasan lebih panjang, otomatis dipecah menjadi utas: post 1 adalah post utama, post berikutnya ditandai <b>Next ↓</b> dan menjadi utas lanjutan (tambahan utasan).</p>
+  <label>Teks penutup (opsional, ditambahkan di akhir)<input id="thTail" maxlength="200"></label>
+  <div class="row"><button id="thAI" type="button">Ringkas dengan AI</button><button id="thReset" type="button" hidden>Pakai ringkasan otomatis</button><button id="thCopyAll" type="button" class="primary">Salin semua</button><button type="button" data-close>Tutup</button></div>
+  <p class="note" id="thInfo"></p><p class="note" id="thMsg" role="status"></p>
+  <div id="thPosts"></div>
+  <p class="note">Edit di kotak ini tidak disimpan ke proyek. Salin dulu sebelum menutup.</p>
 </dialog>
 <dialog id="upDialog">
   <form id="upForm">
@@ -54,8 +74,9 @@
   <div class="actions"><a class="btn" href="#/">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
   <div class="actions">
     <button id="upBtn"></button>
+    <button id="thBtn">Ringkasan Threads</button>
     <button id="dlOne">Unduh halaman ini</button>
-    <button id="dlAll" class="primary">Unduh semua (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
+    <button id="dlAll" class="primary">Unduh format ini (ZIP)</button><button id="dlBoth">Unduh IG + TikTok (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
   </div>
 </header>
 <main>
@@ -70,16 +91,25 @@
       <div id="fields"></div>
     </div>
     <div class="box">
+      <h2>Desain</h2>
+      <label>Format<select id="fmt"><option value="tiktok">TikTok 1080×1080</option><option value="instagram">Instagram 1080×1350</option></select></label>
+      <label class="opt"><input id="wm" type="checkbox" checked>Pakai watermark bawah (ZODIAKTALK dan Connect with Unveils!)</label>
+    </div>
+    <div class="box">
       <h2>Isi otomatis dengan AI</h2>
-      <label>Tema / judul<input id="aiTopic" placeholder="Kosongkan = pakai judul halaman 1"></label>
-      <label>Gaya bahasa<input id="aiTone" value="santai, gaul, seperti caption media sosial Indonesia"></label>
-      <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="110" value="75"></label>
+      <label>Format konten<select id="aiFormat"><option value="both">Instagram + TikTok sekaligus</option><option value="tiktok">TikTok: 1 kalimat menohok</option><option value="instagram">Instagram: paragraf panjang</option></select></label>
+      <label>Tema / judul<input id="aiTopic" placeholder="Kosongkan = pakai judul proyek"></label>
+      <p class="note" id="aiRules">Aturan TikTok: 1 kalimat 12-18 kata, santai dan blak-blakan, tanpa "lo/lu/kamu", tanpa kata puitis atau perumpamaan. Kalimat yang melanggar otomatis ditulis ulang.</p>
+      <div id="aiIg" hidden>
+        <label>Gaya bahasa<input id="aiTone" value="santai, gaul, seperti caption media sosial Indonesia"></label>
+        <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="110" value="75"></label>
+      </div>
       <div class="row"><button id="aiAll" class="primary">Buat 12 zodiak</button><button id="aiOne">Zodiak ini saja</button></div>
     </div>
     <div class="box">
       <h2>Upload dari Excel</h2>
       <label class="file">Pilih file .xlsx atau .csv<input id="xl" type="file" accept=".xlsx,.csv"></label>
-      <a href="template-zodiak.xlsx" download>Unduh template Excel</a>
+      <a href="template-zodiak.xlsx" download>Template Instagram</a> · <a href="template-tiktok.xlsx" download>Template TikTok</a>
     </div>
     <div class="box">
       <h2>Cadangan proyek ini</h2>
@@ -94,6 +124,7 @@
 <script src="vendor/jszip.min.js"></script>
 <script src="data.js"></script>
 <script src="import.js"></script>
+<script src="threads.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
 </body>

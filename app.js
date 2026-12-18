@@ -1,15 +1,28 @@
 (function(){
 const $=s=>document.querySelector(s);
-const KEY='zodiaktalk-v1', W=1080, H=1350;
+const KEY='zodiaktalk-v1';
 const IDS=SIGNS.map(s=>s[0]);
-const defaults=()=>({
-  tag:'Talk about Zodiak', title:'KENDALA ZODIAK\nDALAM\nPERCINTAAN', header:'', year:'2026', pink:'#ff4d8d',
-  signs:Object.fromEntries(SIGNS.map(([id,name,text])=>[id,{name,text,size:0}]))
-});
+const DIMS={instagram:[1080,1350],tiktok:[1080,1080]};
+const dimsOf=st=>DIMS[st.format]||DIMS.instagram;
+const fmtName=f=>f==='tiktok'?'TikTok 1:1':'Instagram 4:5';
+
+function defaults(format='instagram'){
+  const tt=format==='tiktok';
+  return {
+    format:tt?'tiktok':'instagram', footer:true, tag:'Talk about Zodiak', part:'Part 1',
+    title:tt?'CARA SETIAP ZODIAK\nMENUNJUKKAN\nPERHATIAN':'KENDALA ZODIAK\nDALAM\nPERCINTAAN',
+    header:'', year:'2026', pink:'#ff4d8d', tail:'',
+    signs:Object.fromEntries(SIGNS.map(([id,name,text])=>[id,{name,text:tt?TT_SAMPLE[id]:text,size:0}])),
+    alt:Object.fromEntries(SIGNS.map(([id,,text])=>[id,tt?text:TT_SAMPLE[id]]))
+  };
+}
 // Gabungkan data tersimpan dengan bawaan; hanya terima bentuk yang valid
 function clean(d){
-  const s=defaults(); if(!d||typeof d!=='object') return s;
-  for(const k of ['tag','title','header','year','pink']) if(typeof d[k]==='string') s[k]=d[k];
+  const s=defaults(d&&d.format==='tiktok'?'tiktok':'instagram'); if(!d||typeof d!=='object') return s;
+  for(const k of ['tag','part','title','header','year','tail']) if(typeof d[k]==='string') s[k]=d[k];
+  if(typeof d.pink==='string'&&/^#[0-9a-f]{6}$/i.test(d.pink)) s.pink=d.pink;
+  if(typeof d.footer==='boolean') s.footer=d.footer;
+  for(const id of IDS) if(typeof d.alt?.[id]==='string') s.alt[id]=d.alt[id];
   for(const id of IDS){const x=d.signs?.[id]; if(!x) continue;
     if(typeof x.name==='string') s.signs[id].name=x.name;
     if(typeof x.text==='string') s.signs[id].text=x.text;
@@ -31,9 +44,11 @@ function persist(){
 
 const load=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{img[n]=i;ok()};i.onerror=()=>no(new Error('Gagal memuat '+n));i.src=`assets/${n}.png`});
 const HEAD='"League Spartan", Poppins, sans-serif', COVER='Outfit, "League Spartan", Poppins, sans-serif';
+const TTCOVER='"Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif';
+const SCRIPT='"Segoe Script", "Bradley Hand", "Snell Roundhand", cursive';
 
-const titleCase=s=>s.replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
-const headerText=()=>state.header.trim()||titleCase(state.title);
+const titleCase=Threads.titleCase;
+const headerText=(st=state)=>st.header.trim()||titleCase(st.title);
 
 function fit(c,text,weight,size,family,max){
   do{c.font=`${weight} ${size}px ${family}`}while(c.measureText(text).width>max&&--size>10);
@@ -64,60 +79,109 @@ function layout(c,text,width){
   }
   return lines;
 }
-function body(c,id){
-  const s=state.signs[id], x=106, y=450, width=884, bottom=1180;
-  let size=s.size||37, lines, lh;
+// cfg: x,y (garis dasar baris pertama), w, bottom, start (ukuran awal), lh (rasio tinggi baris)
+function body(c,id,st,cfg){
+  const s=st.signs[id], {x,y,w:width,bottom,start,lh:ratio}=cfg;
+  let size=s.size||start, lines, lh;
   for(;;){
     c.font=`400 ${size}px Poppins, sans-serif`; c.letterSpacing=(size*.055).toFixed(2)+'px';
-    lines=layout(c,s.text,width); lh=Math.round(size*1.36);
+    lines=layout(c,s.text,width); lh=Math.round(size*ratio);
     if(s.size||y+(lines.length-1)*lh<=bottom-8||size<=22) break; size--;
   }
-  overflow[id]=y+(lines.length-1)*lh>bottom;
+  if(st===state) overflow[id]=y+(lines.length-1)*lh>bottom;
   c.textAlign='left';
   lines.forEach((l,i)=>{
     const total=l.words.reduce((a,w)=>a+w.w,0), n=l.words.length-1;
     const gap=!l.last&&n?(width-total)/n:c.measureText(' ').width;
     let px=x;
     l.words.forEach((w,j)=>{
-      w.parts.forEach(p=>{c.fillStyle=p.hi?state.pink:'#000';c.fillText(p.t,px,y+i*lh);px+=c.measureText(p.t).width});
+      w.parts.forEach(p=>{c.fillStyle=p.hi?st.pink:'#000';c.fillText(p.t,px,y+i*lh);px+=c.measureText(p.t).width});
       if(j<n) px+=gap;
     });
   });
   c.letterSpacing='0px';
 }
-function draw(c,index){
-  const p=pages[index];
-  c.save(); c.letterSpacing='0px'; c.textBaseline='alphabetic';
-  c.fillStyle='#fff'; c.fillRect(0,0,W,H);
-  if(p==='cover'){
-    c.drawImage(img['logo-cover'],100,135);
-    if(state.tag==='Talk about Zodiak') c.drawImage(img.script,100,335);
-    else{c.fillStyle='#444';const f='"Segoe Script", "Bradley Hand", cursive';fit(c,state.tag,'italic 400',58,f,870);c.fillText(state.tag,110,395)}
-    const lines=state.title.split('\n').map(t=>t.trim().toUpperCase()).filter(Boolean);
-    let size=96; const widest=()=>Math.max(0,...lines.map((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;return c.measureText(t).width}));
-    while(size>20&&(widest()>870||lines.length*size*.93>430))size--;
-    const lh=size*.93, y0=740-Math.max(0,lines.length-3)*lh/2; c.fillStyle='#000';
-    lines.forEach((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;c.fillText(t,106,y0+i*lh)});
+
+// ---- Instagram 1080x1350 ----
+function coverIG(c,st){
+  c.drawImage(img['logo-cover'],100,135);
+  if(st.tag==='Talk about Zodiak') c.drawImage(img.script,100,335);
+  else{c.fillStyle='#444';fit(c,st.tag,'italic 400',58,SCRIPT,870);c.fillText(st.tag,110,395)}
+  const lines=st.title.split('\n').map(t=>t.trim().toUpperCase()).filter(Boolean);
+  let size=96; const widest=()=>Math.max(0,...lines.map((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;return c.measureText(t).width}));
+  while(size>20&&(widest()>870||lines.length*size*.93>430))size--;
+  const lh=size*.93, y0=740-Math.max(0,lines.length-3)*lh/2; c.fillStyle='#000';
+  lines.forEach((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;c.fillText(t,106,y0+i*lh)});
+  if(st.footer){
     c.font='italic 300 23px Poppins, sans-serif';
     c.fillText('Connect',109,1207);c.textAlign='center';c.fillText('With',545,1207);c.textAlign='right';c.fillText('Unveils',956,1207);
-  }else if(p==='closing'){
-    c.drawImage(img.closing,0,0);
-    if(state.year!=='2026'){
-      c.fillStyle='#fff';c.fillRect(740,985,300,100);
-      c.fillStyle='#000';c.textAlign='right';fit(c,'©'+state.year,800,72,HEAD,280);c.fillText('©'+state.year,1005,1058);
-    }
-  }else{
-    const s=state.signs[p];
-    c.drawImage(img['wm-'+p],540,930);
-    c.fillStyle='#000';star(c,108,155,10);star(c,983,155,10);
-    c.fillStyle='#1b1b1b';c.textAlign='center';fit(c,headerText(),800,42,HEAD,800);c.fillText(headerText(),545,165);
-    c.fillStyle='#000';c.beginPath();c.roundRect(109,264,440,91,45);c.fill();
-    c.fillStyle='#fff';c.textBaseline='middle';fit(c,s.name,800,62,HEAD,380);c.fillText(s.name,329,312);c.textBaseline='alphabetic';
-    c.drawImage(img['icon-'+p],895,257);
-    body(c,p);
+  }
+}
+function closingIG(c,st){
+  c.drawImage(img.closing,0,0);
+  if(st.year!=='2026'){
+    c.fillStyle='#fff';c.fillRect(740,985,300,100);
+    c.fillStyle='#000';c.textAlign='right';fit(c,'©'+st.year,800,72,HEAD,280);c.fillText('©'+st.year,1005,1058);
+  }
+}
+function signIG(c,id,st){
+  const s=st.signs[id];
+  c.drawImage(img['wm-'+id],540,930);
+  c.fillStyle='#000';star(c,108,155,10);star(c,983,155,10);
+  const t=headerText(st);
+  c.fillStyle='#1b1b1b';c.textAlign='center';fit(c,t,800,42,HEAD,800);c.fillText(t,545,165);
+  c.fillStyle='#000';c.beginPath();c.roundRect(109,264,440,91,45);c.fill();
+  c.fillStyle='#fff';c.textBaseline='middle';fit(c,s.name,800,62,HEAD,380);c.fillText(s.name,329,312);c.textBaseline='alphabetic';
+  c.drawImage(img['icon-'+id],895,257);
+  body(c,id,st,{x:106,y:450,w:884,bottom:st.footer?1180:1290,start:37,lh:1.36});
+  if(st.footer){
     c.drawImage(img['logo-footer'],95,1215);
     c.fillStyle='#000';c.textAlign='right';c.font=`800 17px ${HEAD}`;c.fillText('Connect with Unveils!',989,1254);
   }
+}
+
+// ---- TikTok 1080x1080 (koordinat diukur dari contoh) ----
+function coverTT(c,st){
+  c.drawImage(img['tt-logo-cover'],170,85);
+  if(st.tag==='Talk about Zodiak') c.drawImage(img['tt-script'],168,308);
+  else{c.fillStyle='#444';c.textAlign='left';fit(c,st.tag,'italic 400',54,SCRIPT,560);c.fillText(st.tag,177,372)}
+  const part=(st.part||'').trim();
+  if(part==='Part 1') c.drawImage(img['tt-part'],790,320);
+  else if(part){c.fillStyle='#444';c.textAlign='right';fit(c,part,'italic 400',54,SCRIPT,240);c.fillText(part,913,372)}
+  const lines=st.title.split('\n').map(t=>t.trim().toUpperCase()).filter(Boolean);
+  let size=91; const widest=()=>Math.max(0,...lines.map(t=>{c.font=`700 ${size}px ${TTCOVER}`;c.letterSpacing=(-.022*size).toFixed(2)+'px';return c.measureText(t).width}));
+  while(size>20&&(widest()>740||lines.length*size*.94>400))size--;
+  c.font=`700 ${size}px ${TTCOVER}`;c.letterSpacing=(-.022*size).toFixed(2)+'px';
+  const lh=size*.94, y0=693-(lines.length-1)*lh/2+(size-91)*.1; c.fillStyle='#000';c.textAlign='left';
+  lines.forEach((t,i)=>c.fillText(t,182,y0+i*lh));
+  c.letterSpacing='0px';
+  if(st.footer){
+    c.fillStyle='#000';c.font='italic 300 23px Poppins, sans-serif';
+    c.textAlign='left';c.fillText('Connect',183,967);c.textAlign='center';c.fillText('With',586.5,967);c.textAlign='right';c.fillText('Unveils',917,967);
+  }
+}
+function signTT(c,id,st){
+  const s=st.signs[id];
+  c.fillStyle='#000';star(c,110,128,9);star(c,1002,128,9);
+  const t=headerText(st);
+  c.fillStyle='#1b1b1b';c.textAlign='center';fit(c,t,800,32,HEAD,800);c.fillText(t,556.5,138);
+  c.fillStyle='#000';c.beginPath();c.roundRect(100,276,475,96,48);c.fill();
+  c.fillStyle='#fff';c.textBaseline='middle';fit(c,s.name,800,65,HEAD,420);c.fillText(s.name,337.5,326);c.textBaseline='alphabetic';
+  const ic=img['icon-'+id], k=97/90; c.drawImage(ic,845-5*k,276-6*k,ic.width*k,ic.height*k);
+  body(c,id,st,{x:101,y:470,w:839,bottom:st.footer?950:1040,start:48,lh:1.39});
+  if(st.footer){
+    c.drawImage(img['tt-logo-footer'],95,975);
+    c.fillStyle='#000';c.textAlign='right';c.font=`800 17px ${HEAD}`;c.fillText('Connect with Unveils!',946,1007);
+  }
+}
+
+function draw(c,index,st=state){
+  const p=pages[index], [W,H]=dimsOf(st), tt=st.format==='tiktok';
+  c.save(); c.letterSpacing='0px'; c.textBaseline='alphabetic';
+  c.fillStyle='#fff'; c.fillRect(0,0,W,H);
+  if(p==='cover') (tt?coverTT:coverIG)(c,st);
+  else if(p==='closing'){ if(tt) c.drawImage(img['tt-closing'],0,0); else closingIG(c,st); }
+  else (tt?signTT:signIG)(c,p,st);
   c.restore();
 }
 
@@ -125,9 +189,18 @@ const thumbs=pages.map((p,i)=>{
   const b=document.createElement('button'), t=document.createElement('canvas'); t.width=216;t.height=270;
   b.title=`Halaman ${i+1}`; b.setAttribute('aria-label',b.title); b.append(t); b.onclick=()=>go(i); $('#thumbs').append(b); return {b,t};
 });
+function applyFormat(){
+  const [w,h]=dimsOf(state);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  thumbs.forEach(t=>{const th=Math.round(216*h/w);if(t.t.height!==th||t.t.width!==216){t.t.width=216;t.t.height=th}});
+  $('#fmt').value=state.format; $('#wm').checked=state.footer;
+}
 function thumb(i){const c=thumbs[i].t.getContext('2d');c.setTransform(.2,0,0,.2,0,0);draw(c,i)}
 function warn(){const w=$('#overflow');if(w)w.hidden=!overflow[pages[page]]}
-function render(all){draw(ctx,page);(all?pages.map((_,i)=>i):[page]).forEach(thumb);warn();persist()}
+function render(all){
+  const [w,h]=dimsOf(state); if(cv.width!==w||cv.height!==h) applyFormat();
+  draw(ctx,page);(all?pages.map((_,i)=>i):[page]).forEach(thumb);warn();persist();
+}
 
 // ---- Panel isian ----
 function field(label,value,onInput,{area,type,rows}={}){
@@ -137,21 +210,22 @@ function field(label,value,onInput,{area,type,rows}={}){
 }
 function note(t,cls='note',id){const p=document.createElement('p');p.className=cls;p.textContent=t;if(id)p.id=id;$('#fields').append(p);return p}
 function panel(){
-  const p=pages[page]; $('#fields').textContent='';
+  const p=pages[page], tt=state.format==='tiktok'; $('#fields').textContent='';
   $('#pageName').textContent=`Halaman ${page+1} dari ${pages.length}: ${p==='cover'?'Sampul':p==='closing'?'Penutup':state.signs[p].name}`;
   $('#aiOne').disabled=p==='cover'||p==='closing';
   if(p==='cover'){
-    field('Judul (baris pertama paling tebal; Enter = baris baru)',state.title,v=>state.title=v,{area:true,rows:3});
+    field('Judul (Enter = baris baru)',state.title,v=>state.title=v,{area:true,rows:3});
     field('Teks tulisan tangan',state.tag,v=>state.tag=v);
+    if(tt) field('Teks "Part" (tulisan tangan di kanan)',state.part,v=>state.part=v.slice(0,20));
     field('Judul di halaman zodiak (kosong = ikut judul sampul)',state.header,v=>state.header=v);
   }else if(p==='closing'){
-    field('Tahun',state.year,v=>state.year=v.slice(0,9));
-    note('Bagian lain di halaman ini sengaja dikunci.');
+    if(tt) note('Halaman penutup TikTok tetap dan tidak bisa diubah.');
+    else{field('Tahun',state.year,v=>state.year=v.slice(0,9));note('Bagian lain di halaman ini sengaja dikunci.')}
   }else{
     const s=state.signs[p];
     field('Judul atas (berlaku untuk semua halaman zodiak)',headerText(),v=>state.header=v);
     field('Nama zodiak',s.name,v=>s.name=v);
-    field('Isi teks',s.text,v=>s.text=v,{area:true,rows:11});
+    field('Isi teks',s.text,v=>s.text=v,{area:true,rows:tt?5:11});
     note('Apit kalimat dengan **dua bintang** untuk memberi warna sorotan.');
     field('Warna sorotan',state.pink,v=>state.pink=v,{type:'color'});
     field('Ukuran huruf isi (0 = otomatis)',s.size,v=>s.size=Math.min(60,Math.max(0,+v||0)),{type:'number'});
@@ -165,7 +239,7 @@ let inline=null;
 function closeInline(){if(!inline)return;const e=inline;inline=null;e.remove();panel();render(true)}
 function openInline([x,y,w,h],value,set,fs){
   closeInline();
-  const e=document.createElement('textarea'), k=cv.clientWidth/W;
+  const e=document.createElement('textarea'), k=cv.clientWidth/cv.width;
   e.className='inline'; e.value=value;
   Object.assign(e.style,{left:x*k+'px',top:y*k+'px',width:w*k+'px',height:Math.max(h*k,40)+'px',fontSize:Math.max(13,fs*k)+'px'});
   e.oninput=()=>{set(e.value);render()};
@@ -175,86 +249,141 @@ function openInline([x,y,w,h],value,set,fs){
 cv.addEventListener('mousedown',ev=>ev.preventDefault());
 cv.addEventListener('click',ev=>{
   closeInline();
-  const r=cv.getBoundingClientRect(), x=(ev.clientX-r.left)*W/r.width, y=(ev.clientY-r.top)*H/r.height, p=pages[page];
+  const r=cv.getBoundingClientRect(), x=(ev.clientX-r.left)*cv.width/r.width, y=(ev.clientY-r.top)*cv.height/r.height, p=pages[page], tt=state.format==='tiktok';
   const hit=([a,b,w,h])=>x>=a&&x<=a+w&&y>=b&&y<=b+h;
-  let zones;
-  if(p==='cover') zones=[[[90,640,900,320],()=>state.title,v=>state.title=v,50],[[90,320,900,110],()=>state.tag,v=>state.tag=v,44]];
-  else if(p==='closing') zones=[[[740,985,300,100],()=>state.year,v=>state.year=v.replace(/\n/g,'').slice(0,9),60]];
-  else{const s=state.signs[p];zones=[
-    [[130,115,830,75],headerText,v=>state.header=v,38],
+  let zones=[];
+  if(p==='cover'){
+    zones=tt?[[[170,530,780,270],()=>state.title,v=>state.title=v,50],[[165,300,380,100],()=>state.tag,v=>state.tag=v,44],[[785,315,150,75],()=>state.part,v=>state.part=v.replace(/\n/g,'').slice(0,20),40]]
+            :[[[90,640,900,320],()=>state.title,v=>state.title=v,50],[[90,320,900,110],()=>state.tag,v=>state.tag=v,44]];
+  }else if(p==='closing'){ if(!tt) zones=[[[740,985,300,100],()=>state.year,v=>state.year=v.replace(/\n/g,'').slice(0,9),60]]; }
+  else{const s=state.signs[p];zones=tt?[
+    [[140,100,830,55],()=>headerText(),v=>state.header=v,30],
+    [[100,276,475,96],()=>s.name,v=>s.name=v.replace(/\n/g,''),48],
+    [[95,440,850,520],()=>s.text,v=>s.text=v,34]]:[
+    [[130,115,830,75],()=>headerText(),v=>state.header=v,38],
     [[109,264,440,91],()=>s.name,v=>s.name=v.replace(/\n/g,''),48],
     [[90,400,915,800],()=>s.text,v=>s.text=v,34]];}
   const z=zones.find(z=>hit(z[0])); if(z) openInline(z[0],z[1](),z[2],z[3]);
 });
 addEventListener('resize',closeInline);
 
+// ---- Desain: format & watermark ----
+function swapFormat(st){
+  st.format=st.format==='tiktok'?'instagram':'tiktok';
+  for(const id of IDS){const s=st.signs[id],a=st.alt[id]||'';st.alt[id]=s.text;s.text=a;s.size=0}
+  if(st.format==='tiktok'&&!st.part) st.part='Part 1';
+}
+$('#fmt').onchange=e=>{if((e.target.value==='tiktok')!==(state.format==='tiktok')) swapFormat(state);aiUi();applyFormat();panel();render(true)};
+$('#wm').onchange=e=>{state.footer=e.target.checked;render(true)};
+
 // ---- Isi massal ----
 function snapshot(){backup=JSON.stringify(state);$('#undo').disabled=false}
-$('#undo').onclick=()=>{state=clean(JSON.parse(backup));backup=null;$('#undo').disabled=true;panel();render(true);status('Isi sebelumnya dikembalikan.')};
-$('#reset').onclick=()=>{if(!confirm('Kembalikan semua halaman ke isi awal?'))return;snapshot();state=defaults();panel();render(true)};
+$('#undo').onclick=()=>{state=clean(JSON.parse(backup));backup=null;$('#undo').disabled=true;applyFormat();panel();render(true);status('Isi sebelumnya dikembalikan.')};
+$('#reset').onclick=()=>{if(!confirm('Kembalikan semua halaman ke isi awal?'))return;snapshot();state=defaults(state.format);applyFormat();panel();render(true)};
 
+function aiUi(){
+  const f=$('#aiFormat').value, tt=f==='tiktok';
+  $('#aiIg').hidden=tt; $('#aiRules').hidden=f==='instagram';
+  $('#aiTopic').placeholder=tt?'Contoh: Cara Setiap Zodiak Menunjukkan Perhatian':'Kosongkan = pakai judul proyek';
+}
+$('#aiFormat').onchange=aiUi;
+const gen1=async(format,ids,topic)=>{
+  const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({topic,format,tone:$('#aiTone').value,words:+$('#aiWords').value,signs:ids})});
+  if(res.status===401){toLogin();return null}
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data?.items) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}). Pastikan sudah di-deploy ke Vercel.`);
+  return data;
+};
 async function generate(ids){
-  const topic=($('#aiTopic').value.trim()||state.title.replace(/\s+/g,' ')).trim();
-  const owner=current;
+  const topic=($('#aiTopic').value.trim()||headerText()).trim();
+  const owner=current, sel=$('#aiFormat').value, both=sel==='both';
   const btns=[$('#aiAll'),$('#aiOne')]; btns.forEach(b=>b.disabled=true); status('AI sedang menulis…');
   try{
-    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({topic,tone:$('#aiTone').value,words:+$('#aiWords').value,signs:ids})});
-    if(res.status===401) return toLogin();
-    const data=await res.json().catch(()=>null);
-    if(!res.ok||!data?.items) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}). Pastikan sudah di-deploy ke Vercel.`);
+    const fmts=both?['instagram','tiktok']:[sel];
+    // satu perintah: kedua format ditulis bersamaan
+    const out=await Promise.all(fmts.map(f=>gen1(f,ids,topic)));
+    if(out.some(o=>!o)) return;
     if(current!==owner) return;
-    snapshot(); let n=0;
-    for(const id of ids) if(typeof data.items[id]==='string'&&data.items[id].trim()){state.signs[id].text=data.items[id].trim();state.signs[id].size=0;n++}
-    // tema baru dari kolom AI ikut menjadi judul
+    snapshot(); let n=0; const bad=[];
+    fmts.forEach((f,k)=>{
+      const data=out[k], active=f===state.format;
+      for(const id of ids){const t=data.items[id]; if(typeof t!=='string'||!t.trim()) continue;
+        if(active){state.signs[id].text=t.trim();state.signs[id].size=0;n++} else {state.alt[id]=t.trim()}}
+      (data.warnings||[]).forEach(w=>bad.push(`${f}/${w.id}`));
+    });
     const typed=$('#aiTopic').value.trim(); if(typed&&ids.length===IDS.length){state.title=typed;state.header=''}
-    panel();render(true);status(`${n} dari ${ids.length} teks terisi. Periksa dulu sebelum diunggah.`);
+    panel();render(true);
+    status((both?`Teks Instagram dan TikTok terisi untuk ${ids.length} zodiak.`:`${n} dari ${ids.length} teks terisi.`)+(bad.length?` Periksa ${bad.join(', ')}: belum sepenuhnya sesuai aturan.`:' Periksa dulu sebelum diunggah.'));
   }catch(e){if(current===owner)status(e.message)}
   finally{btns.forEach(b=>b.disabled=false);const p=pages[page];$('#aiOne').disabled=p==='cover'||p==='closing'}
 }
 $('#aiAll').onclick=()=>generate(IDS);
 $('#aiOne').onclick=()=>generate([pages[page]]);
 
+// ---- Excel / CSV ----
 const ALIAS={sagitarius:'sagittarius',kaprikornus:'capricorn',capricornus:'capricorn',akuarius:'aquarius',skorpio:'scorpio',kanser:'cancer'};
+const YES=/^(ya|y|yes|true|1|on|aktif|pakai|dengan)$/i, NO=/^(tidak|no|n|false|0|off|nonaktif|tanpa)$/i;
+// Terapkan baris Excel (kolom A = kunci, kolom B = isi) ke data proyek `next`
+function applyRows(next,rows){
+  let n=0, other=0, newTitle=false, newHeader=false, name='';
+  for(const r of rows){
+    const k=String(r[0]??'').trim().toLowerCase(), v=String(r[1]??'').replace(/\r/g,'').trim(); if(!v)continue;
+    const id=ALIAS[k]||k;
+    if(IDS.includes(id)){next.signs[id].text=v;next.signs[id].size=0;n++}
+    else if(k==='judul'){next.title=v;newTitle=true;other++}
+    else if(k==='judul halaman'){next.header=v;newHeader=true;other++}
+    else if(k==='tulisan tangan'){next.tag=v;other++}
+    else if(k==='tahun'){next.year=v.slice(0,9);other++}
+    else if(k==='part'){next.part=v.slice(0,20);other++}
+    else if(k==='penutup threads'){next.tail=v.slice(0,200);other++}
+    else if(k==='format'){if(/tik/i.test(v)!==(next.format==='tiktok'))swapFormat(next);other++}
+    else if(k==='watermark'){if(YES.test(v))next.footer=true;else if(NO.test(v))next.footer=false;other++}
+    else if(k==='nama proyek'){name=v.slice(0,80);other++}
+  }
+  if(newTitle&&!newHeader) next.header='';
+  return {n,other,name};
+}
 $('#xl').onchange=async ev=>{
   const f=ev.target.files[0]; if(!f)return;
   const owner=current;
   try{
     const rows=await readTable(f); if(current!==owner){ev.target.value='';return}
-    const next=clean(JSON.parse(JSON.stringify(state))); let n=0, other=0, newTitle=false, newHeader=false;
-    for(const r of rows){
-      const k=String(r[0]??'').trim().toLowerCase(), v=String(r[1]??'').replace(/\r/g,'').trim(); if(!v)continue;
-      const id=ALIAS[k]||k;
-      if(IDS.includes(id)){next.signs[id].text=v;next.signs[id].size=0;n++}
-      else if(k==='judul'){next.title=v;newTitle=true;other++}
-      else if(k==='judul halaman'){next.header=v;newHeader=true;other++}
-      else if(k==='tulisan tangan'){next.tag=v;other++}
-      else if(k==='tahun'){next.year=v.slice(0,9);other++}
-    }
-    if(!n&&!other) throw new Error('Tidak ada baris yang cocok. Kolom A = nama zodiak, kolom B = teks.');
-    if(newTitle&&!newHeader) next.header='';
-    snapshot();state=next;panel();render(true);status(`Excel dimuat: ${n} zodiak, ${other} isian lain.`);
+    const next=clean(JSON.parse(JSON.stringify(state))), r=applyRows(next,rows);
+    if(!r.n&&!r.other) throw new Error('Tidak ada baris yang cocok. Kolom A = nama zodiak, kolom B = teks.');
+    snapshot();state=next;applyFormat();panel();render(true);status(`Excel dimuat: ${r.n} zodiak, ${r.other} isian lain.`);
   }catch(e){status('Gagal membaca file: '+e.message)}
   ev.target.value='';
 };
 
 // ---- Unduh & proyek ----
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-const png=i=>new Promise((ok,no)=>{const c=document.createElement('canvas');c.width=W;c.height=H;draw(c.getContext('2d'),i);c.toBlob(b=>b?ok(b):no(new Error('Gagal membuat PNG')),'image/png')});
+const png=i=>new Promise((ok,no)=>{const [w,h]=dimsOf(state),c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),i);c.toBlob(b=>b?ok(b):no(new Error('Gagal membuat PNG')),'image/png')});
 const fname=i=>`${String(i+1).padStart(2,'0')}-${pages[i]}.png`;
+const slug=()=>(Store.get(current)?.name||'zodiaktalk').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'zodiaktalk';
 $('#dlOne').onclick=async()=>{try{closeInline();download(await png(page),fname(page))}catch(e){status(e.message)}};
+const pngOf=(st,i)=>new Promise((ok,no)=>{const [w,h]=dimsOf(st),c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),i,st);c.toBlob(b=>b?ok(b):no(new Error('Gagal membuat PNG')),'image/png')});
+$('#dlBoth').onclick=async()=>{
+  try{closeInline();status('Menyiapkan ZIP kedua format…');const zip=new JSZip(), other=clean(JSON.parse(JSON.stringify(state)));
+    swapFormat(other);
+    for(const st of [state,other]){const dir=zip.folder(st.format);
+      for(let i=0;i<pages.length;i++)dir.file(fname(i),await pngOf(st,i))}
+    download(await zip.generateAsync({type:'blob'}),`${slug()}-instagram-tiktok.zip`);
+    status('ZIP berisi folder instagram (1080×1350) dan tiktok (1080×1080) sudah diunduh.');
+  }catch(e){status(e.message)}
+};
 $('#dlAll').onclick=async()=>{
   try{closeInline();status('Menyiapkan ZIP…');const zip=new JSZip();
     for(let i=0;i<pages.length;i++)zip.file(fname(i),await png(i));
-    download(await zip.generateAsync({type:'blob'}),'zodiaktalk.zip');
+    download(await zip.generateAsync({type:'blob'}),`${slug()}-${state.format}.zip`);
     const long=IDS.filter(id=>overflow[id]);
     status(long.length?'ZIP diunduh. Teks kepanjangan di: '+long.join(', '):'ZIP berisi 14 halaman sudah diunduh.');
   }catch(e){status(e.message)}
 };
-$('#save').onclick=()=>download(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}),(Store.get(current)?.name.replace(/[^\w-]+/g,'-')||'proyek')+'.json');
+$('#save').onclick=()=>download(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}),slug()+'.json');
 $('#open').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;
   const owner=current;
-  try{const d=JSON.parse(await f.text());if(current!==owner){ev.target.value='';return}if(!d.signs)throw 0;snapshot();state=clean(d);panel();render(true);status('Cadangan dimuat ke proyek ini.')}catch{status('File proyek tidak valid.')}ev.target.value=''};
+  try{const d=JSON.parse(await f.text());if(current!==owner){ev.target.value='';return}if(!d.signs)throw 0;snapshot();state=clean(d);applyFormat();panel();render(true);status('Cadangan dimuat ke proyek ini.')}catch{status('File proyek tidak valid.')}ev.target.value=''};
 
 // ---- Akun ----
 const toLogin=()=>location.replace('/login.html');
@@ -283,10 +412,11 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6000
 const tanggal=v=>new Date(v).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 const open_=id=>location.hash='#/p/'+id;
+const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{prompt('Salin teks ini:',t);return false}};
 
 function coverThumb(data){
-  const t=el('canvas',{width:324,height:405}), c=t.getContext('2d'), keep=state;
-  state=clean(data); c.setTransform(.3,0,0,.3,0,0); draw(c,0); state=keep; return t;
+  const st=clean(data), [w,h]=dimsOf(st), t=el('canvas',{width:324,height:Math.round(324*h/w)}), c=t.getContext('2d');
+  c.setTransform(.3,0,0,.3,0,0); draw(c,0,st); return t;
 }
 function uploadBadge(p){return el('span',{className:'badge '+(p.uploaded?'done':'draft'),textContent:p.uploaded?'✓ Sudah diupload · '+tanggal(p.uploaded):'● Belum diupload'})}
 
@@ -305,11 +435,15 @@ $('#upUndo').onclick=()=>saveUpload({uploaded:null,link:''});
 
 function card(p){
   const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,onclick:fn,className:cls});
+  const st=clean(p.data), posts=Threads.build(st).posts.length;
   const preview=btn('',()=>open_(p.id),'preview'); preview.setAttribute('aria-label','Buka '+p.name); preview.append(coverThumb(p.data));
-  const info=el('div',{className:'info'},uploadBadge(p),el('h3',{textContent:p.name}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
+  const info=el('div',{className:'info'},
+    el('div',{className:'tags'},uploadBadge(p),el('span',{className:'tag',textContent:fmtName(st.format)})),
+    el('h3',{textContent:p.name}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
   if(/^https?:\/\//i.test(p.link)) info.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
   info.append(
     el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
+    el('div',{className:'row'},btn(`Ringkasan Threads (${posts} post)`,()=>openThreads(p.id))),
     el('div',{className:'row minor'},
       btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
       btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
@@ -326,7 +460,7 @@ function dashboard(){
   const list=all.filter(p=>(filter==='all'||(filter==='done')===!!p.uploaded)&&(p.name+' '+(p.data?.title||'')).toLowerCase().includes(q));
   $('#list').replaceChildren(...list.map(card));
   $('#empty').hidden=!!list.length;
-  $('#empty').textContent=all.length?'Tidak ada proyek yang cocok.':'Belum ada proyek. Klik "Buat proyek baru" untuk memulai.';
+  $('#empty').textContent=all.length?'Tidak ada proyek yang cocok.':'Belum ada proyek. Upload template Excel di atas, atau klik "Buat proyek baru".';
 }
 $('#search').oninput=dashboard;
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;dashboard()});
@@ -335,8 +469,9 @@ $('#new').onclick=()=>{$('#newForm').reset();$('#newDialog').showModal()};
 $('#newForm').onsubmit=e=>{
   e.preventDefault();
   const name=$('#newName').value.trim(); if(!name) return $('#newName').focus();
-  const data=defaults(), title=$('#newTitle').value.trim();
+  const data=defaults(document.querySelector('input[name=newFormat]:checked')?.value), title=$('#newTitle').value.trim();
   if(title) data.title=title.toUpperCase();
+  data.footer=$('#newWm').checked;
   if($('#newStart').value==='blank') for(const id of IDS) data.signs[id].text='';
   const p=Store.add(name,data);
   if(!p) return alert('Proyek gagal disimpan. Penyimpanan browser penuh atau diblokir.');
@@ -344,6 +479,110 @@ $('#newForm').onsubmit=e=>{
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
+// ---- Upload massal di beranda: satu file (atau satu lembar) = satu proyek ----
+const MAX_FILES=50, MAX_BYTES=8e6, GENERIC_SHEET=/^(konten|sheet\d*|lembar\d*)$/i;
+function projectFromRows(rows){
+  const fv=rows.find(r=>String(r[0]??'').trim().toLowerCase()==='format');
+  const data=defaults(/tik/i.test(String(fv?.[1]??''))?'tiktok':'instagram');
+  for(const id of IDS) data.signs[id].text=''; // zodiak yang tidak ada di file dibiarkan kosong
+  const r=applyRows(data,rows);
+  return r.n||r.other?{data,...r,empty:IDS.filter(id=>!data.signs[id].text.trim()).length}:null;
+}
+let importing=false;
+async function importFiles(files){
+  if(current||importing||!files.length) return;
+  importing=true; $('#drop').classList.add('busy');
+  const results=[];
+  if(files.length>MAX_FILES) results.push({ok:false,file:`${files.length-MAX_FILES} file lain`,error:`Dilewati: maksimal ${MAX_FILES} file sekali upload`});
+  for(const f of files.slice(0,MAX_FILES)){
+    try{
+      if(!/\.(xlsx|csv)$/i.test(f.name)) throw new Error('Hanya file .xlsx atau .csv');
+      if(f.size>MAX_BYTES) throw new Error('File lebih dari 8 MB');
+      const base=f.name.replace(/\.(xlsx|csv)$/i,'').slice(0,60), sheets=await readWorkbook(f), made=[];
+      for(const sh of sheets){
+        const r=projectFromRows(sh.rows); if(!r) continue; // lembar petunjuk dsb. dilewati
+        const name=r.name||(sheets.length>1&&sh.name&&!GENERIC_SHEET.test(sh.name)?`${base} - ${sh.name}`:base).slice(0,80);
+        if(!Store.add(name,r.data)) throw new Error('Penyimpanan browser penuh atau diblokir');
+        made.push({name,format:r.data.format,n:r.n,empty:r.empty});
+      }
+      if(!made.length) throw new Error('Tidak ada baris yang cocok. Kolom A = nama zodiak, kolom B = teks.');
+      results.push({ok:true,file:f.name,made});
+    }catch(e){results.push({ok:false,file:f.name,error:e.message})}
+  }
+  importing=false; $('#drop').classList.remove('busy'); showImport(results); dashboard();
+}
+function showImport(results){
+  const made=results.flatMap(r=>r.ok?r.made:[]), fail=results.filter(r=>!r.ok);
+  const box=$('#importResult');
+  box.replaceChildren(
+    el('b',{textContent:`${made.length} proyek dibuat`+(fail.length?`, ${fail.length} file gagal`:'')}),
+    el('ul',{},...results.flatMap(r=>r.ok
+      ?r.made.map(m=>el('li',{className:'ok',textContent:`✓ ${m.name} (${fmtName(m.format)}, ${m.n} zodiak terisi${m.empty?`, ${m.empty} kosong`:''})`}))
+      :[el('li',{className:'bad',textContent:`✗ ${r.file}: ${r.error}`})])),
+    el('button',{type:'button',textContent:'Tutup',onclick:()=>{box.hidden=true}}));
+  box.hidden=false;
+}
+const drop=$('#drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>importFiles([...e.dataTransfer.files]));
+addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>e.preventDefault()); // cegah browser membuka file
+$('#bulk').onchange=e=>{const f=[...e.target.files];e.target.value='';importFiles(f)};
+
+// ---- Ringkasan Threads (maks. 500 karakter per post, sisanya utas lanjutan) ----
+let th={id:null,over:null};
+const projectState=id=>id===current?state:(Store.get(id)?clean(Store.get(id).data):null);
+function openThreads(id){
+  const st=projectState(id); if(!st) return;
+  th={id,over:null}; $('#thTitle').textContent='Ringkasan Threads: '+(Store.get(id)?.name||'');
+  $('#thTail').value=st.tail; $('#thMsg').textContent=''; renderThreads(); $('#thDialog').showModal();
+}
+function renderThreads(){
+  const st=projectState(th.id); if(!st) return;
+  const r=Threads.build(st,{overrides:th.over});
+  $('#thPosts').replaceChildren(...r.posts.map((p,i)=>{
+    const ta=el('textarea',{value:p.text,rows:Math.min(12,Math.max(5,p.text.split('\n').length+1)),className:'thta'});
+    const cnt=el('span',{className:'cnt'});
+    const upd=()=>{const n=Threads.len(ta.value);cnt.textContent=`${n}/${Threads.LIMIT}`;cnt.classList.toggle('over',n>Threads.LIMIT)};
+    ta.oninput=upd; upd();
+    return el('div',{className:'post'},
+      el('div',{className:'ph'},
+        el('span',{className:'tag '+(p.kind==='main'?'':'cont'),textContent:p.kind==='main'?'Post utama':`Utas lanjutan ${i+1} (tambahan utasan)`}),cnt,
+        el('button',{type:'button',textContent:'Salin',onclick:async e=>{if(await copy(ta.value)){e.target.textContent='Tersalin ✓';setTimeout(()=>e.target.textContent='Salin',1500)}}})),
+      ta);
+  }));
+  $('#thInfo').textContent=r.single?'Muat dalam 1 post.':`${r.posts.length} post: post 1 adalah post utama, post 2-${r.posts.length} adalah utas lanjutan. Posting sebagai balasan berurutan; setiap post diberi penanda (n/total) dan "Next ↓".`;
+  $('#thReset').hidden=!th.over;
+}
+$('#thTail').onchange=e=>{
+  const v=e.target.value.slice(0,200), id=th.id;
+  if(id===current){state.tail=v;render()}
+  else{const p=Store.get(id);if(p)Store.update(id,{data:{...clean(p.data),tail:v}},false)}
+  renderThreads();
+};
+$('#thCopyAll').onclick=async()=>{const t=[...document.querySelectorAll('#thPosts .thta')].map(x=>x.value).join('\n\n———\n\n');if(await copy(t))$('#thMsg').textContent='Semua post disalin (dipisah garis).'};
+$('#thReset').onclick=()=>{th.over=null;$('#thMsg').textContent='';renderThreads()};
+$('#thAI').onclick=async()=>{
+  const id=th.id, st=projectState(id); if(!st) return;
+  const sources=Object.fromEntries(IDS.map(k=>[k,st.signs[k].text.replace(/\*\*/g,'').trim()]).filter(([,t])=>t));
+  if(!Object.keys(sources).length){$('#thMsg').textContent='Belum ada teks zodiak untuk diringkas.';return}
+  $('#thAI').disabled=true;$('#thMsg').textContent='AI sedang meringkas…';
+  try{
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format:'summary',sources,maxChars:120})});
+    if(res.status===401) return toLogin();
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data?.items) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}).`);
+    if(th.id!==id) return;
+    th.over=Object.fromEntries(Object.entries(data.items).filter(([,v])=>typeof v==='string'&&v.trim()));
+    $('#thMsg').textContent='Ringkasan AI dipakai. Periksa dulu sebelum diposting.'+(data.warnings?.length?` ${data.warnings.length} kalimat masih panjang.`:'');
+    renderThreads();
+  }catch(e){$('#thMsg').textContent=e.message}
+  finally{$('#thAI').disabled=false}
+};
+$('#thDialog').addEventListener('close',()=>{if(!current)dashboard()});
+$('#thBtn').onclick=()=>{closeInline();openThreads(current)};
+
+// ---- Cadangan semua proyek ----
 $('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.all()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);
 $('#restore').onchange=async ev=>{
   const f=ev.target.files[0]; if(!f) return;
@@ -375,7 +614,7 @@ function route(){
   document.body.dataset.view=p?'editor':'home';
   if(p){
     state=clean(p.data); saved=JSON.stringify(state); current=id;
-    $('#aiTopic').value=''; editorHeader(); go(0); render(true);
+    $('#aiTopic').value=''; $('#aiFormat').value='both'; aiUi(); applyFormat(); editorHeader(); go(0); render(true);
   }else dashboard();
 }
 addEventListener('hashchange',route);
@@ -385,10 +624,10 @@ addEventListener('storage',e=>{
   if(!current) return dashboard();
   const p=Store.get(current);
   if(!p) {current=null;location.hash='#/';return}
-  closeInline(); state=clean(p.data); saved=JSON.stringify(state); editorHeader(); panel(); render(true);
+  closeInline(); state=clean(p.data); saved=JSON.stringify(state); applyFormat(); editorHeader(); panel(); render(true);
 });
 
-const names=['logo-cover','script','logo-footer','closing',...IDS.flatMap(i=>['icon-'+i,'wm-'+i])];
+const names=['logo-cover','script','logo-footer','closing','tt-logo-cover','tt-script','tt-part','tt-logo-footer','tt-closing',...IDS.flatMap(i=>['icon-'+i,'wm-'+i])];
 (async()=>{
   let sess; try{sess=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}
   if(!sess) return;

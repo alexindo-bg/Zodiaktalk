@@ -12,3 +12,19 @@ window.SIGNS = [
 ["aquarius","AQUARIUS","Aquarius kalau soal cinta emang dikenal unik, santai, dan asyik diajak ngobrol, tapi begitu hubungan resmi, sifat cuek, susah terbuka, dan anti drama bisa bikin hubungan terasa dingin. Aquarius sering butuh ruang sendiri tanpa banyak penjelasan, bahkan saat pasangan butuh perhatian mereka malah merespons dengan logika daripada empati. Mereka juga susah ditebak dan cenderung menyimpan perasaan sendiri. Ditambah keras kepala dan nggak suka diatur, Aquarius gampang defensif saat diajak bahas kejelasan hubungan atau masa depan."],
 ["pisces","PISCES","Pisces kalau soal cinta emang dikenal romantis, perhatian, dan totalitas, tapi begitu hubungan resmi, sifat gampang baper, overthinking, dan terlalu banyak berkorban bisa bikin hubungan penuh drama. Pisces sering bikin skenario sendiri di kepala lalu ngambek duluan, bahkan suka memendam kekesalan demi menjaga perasaan pasangan sampai akhirnya meledak. Saat ada masalah, Pisces juga cenderung menghindar dari kenyataan, gampang terpengaruh omongan orang, dan rentan dimanfaatkan, sehingga hubungan bisa ikut terganggu oleh campur tangan pihak luar."]
 ];
+
+// Contoh isi format TikTok: tema "Cara Setiap Zodiak Menunjukkan Perhatian", 1 kalimat per zodiak
+window.TT_SAMPLE = {
+  aries: "Aries nunjukin perhatian lewat tindakan langsung, tiba-tiba datang bawain makanan pas pasangan bilang capek, tapi tetap nyolot.",
+  taurus: "Taurus nunjukin perhatian dengan masakin makanan favorit pasangan dan ingat semua kebiasaan kecilnya tanpa pernah diumbar.",
+  gemini: "Gemini perhatiannya lewat chat nonstop, ngirim meme, kabar random, dan nanya udah makan belum tiap beberapa jam.",
+  cancer: "Cancer nunjukin perhatian dengan nyiapin makanan, nanya kabar terus, dan nggak tidur sebelum pasangan bilang udah sampai rumah.",
+  leo: "Leo nunjukin perhatian lewat traktir makan, beliin hadiah, dan ngenalin pasangan ke semua orang dengan bangga.",
+  virgo: "Virgo nunjukin perhatian dengan ngingetin minum obat, ngecek jadwal pasangan, dan ngasih kritik pedas biar hidupnya lebih rapi.",
+  libra: "Libra perhatiannya muncul lewat ngajak ngobrol panjang, nemenin ke mana pun, dan selalu nanya pasangan maunya apa.",
+  scorpio: "Scorpio nunjukin perhatian dengan diam-diam ngecek kondisi pasangan, hafal semua jadwalnya, dan langsung muncul pas ada masalah.",
+  sagittarius: "Sagitarius nunjukin perhatian lewat ngajak jalan dadakan, ngasih saran jujur, dan nyempetin waktu walau jadwalnya padat.",
+  capricorn: "Capricorn nunjukin perhatian dengan bayarin tagihan, ngurus urusan pasangan yang ribet, dan jarang banget bilang sayang.",
+  aquarius: "Aquarius nunjukin perhatian dengan ngasih ruang, dengerin cerita sampai selesai, dan bantu cari solusi tanpa banyak drama.",
+  pisces: "Pisces nunjukin perhatian dengan ngerasain apa yang pasangan rasain, nyiapin kejutan kecil, dan selalu ngalah demi damai."
+};
