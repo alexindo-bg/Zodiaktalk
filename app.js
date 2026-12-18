@@ -11,7 +11,7 @@ function defaults(format='instagram'){
   return {
     format:tt?'tiktok':'instagram', footer:true, tag:'Talk about Zodiak', part:'Part 1',
     title:tt?'CARA SETIAP ZODIAK\nMENUNJUKKAN\nPERHATIAN':'KENDALA ZODIAK\nDALAM\nPERCINTAAN',
-    header:'', year:'2026', pink:'#ff4d8d', tail:'', bodyAlign:'middle', bodyDy:0, titleDy:0,
+    header:'', year:'2026', pink:'#ff4d8d', tail:'', bodyAlign:'middle', bodyDy:0, titleDy:0, cap:{ig:'',tt:'',mode:'global',signs:{}},
     signs:Object.fromEntries(SIGNS.map(([id,name,text])=>[id,{name,text:tt?TT_SAMPLE[id]:text,size:0}])),
     alt:Object.fromEntries(SIGNS.map(([id,,text])=>[id,tt?text:TT_SAMPLE[id]]))
   };
@@ -22,6 +22,12 @@ function clean(d){
   for(const k of ['tag','part','title','header','year','tail']) if(typeof d[k]==='string') s[k]=d[k];
   if(typeof d.pink==='string'&&/^#[0-9a-f]{6}$/i.test(d.pink)) s.pink=d.pink;
   if(typeof d.footer==='boolean') s.footer=d.footer;
+  if(d.cap&&typeof d.cap==='object'){
+    if(typeof d.cap.ig==='string') s.cap.ig=d.cap.ig.slice(0,2200);
+    if(typeof d.cap.tt==='string') s.cap.tt=d.cap.tt.slice(0,4000);
+    if(d.cap.mode==='sign') s.cap.mode='sign';
+    for(const id of IDS) if(typeof d.cap.signs?.[id]==='string') s.cap.signs[id]=d.cap.signs[id].slice(0,2200);
+  }
   if(d.bodyAlign==='top'||d.bodyAlign==='middle') s.bodyAlign=d.bodyAlign;
   for(const k of ['bodyDy','titleDy']) if(Number.isFinite(d[k])) s[k]=Math.max(-300,Math.min(300,Math.round(d[k])));
   for(const id of IDS) if(typeof d.alt?.[id]==='string') s.alt[id]=d.alt[id];
@@ -378,26 +384,31 @@ $('#xl').onchange=async ev=>{
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 const png=i=>new Promise((ok,no)=>{const [w,h]=dimsOf(state),c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),i);c.toBlob(b=>b?ok(b):no(new Error('Gagal membuat PNG')),'image/png')});
 const fname=i=>`${String(i+1).padStart(2,'0')}-${pages[i]}.png`;
-const slug=()=>(Store.get(current)?.name||'zodiaktalk').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'zodiaktalk';
+const slugOf=n=>String(n||'zodiaktalk').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'zodiaktalk';
+const slug=()=>slugOf(Store.get(current)?.name);
 $('#dlOne').onclick=async()=>{try{closeInline();download(await png(page),fname(page))}catch(e){status(e.message)}};
 const pngOf=(st,i)=>new Promise((ok,no)=>{const [w,h]=dimsOf(st),c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),i,st);c.toBlob(b=>b?ok(b):no(new Error('Gagal membuat PNG')),'image/png')});
-$('#dlBoth').onclick=async()=>{
-  try{closeInline();status('Menyiapkan ZIP kedua format…');const zip=new JSZip(), other=clean(JSON.parse(JSON.stringify(state)));
-    swapFormat(other);
-    for(const st of [state,other]){const dir=zip.folder(st.format);
-      for(let i=0;i<pages.length;i++)dir.file(fname(i),await pngOf(st,i))}
-    download(await zip.generateAsync({type:'blob'}),`${slug()}-instagram-tiktok.zip`);
-    status('ZIP berisi folder instagram (1080×1350) dan tiktok (1080×1080) sudah diunduh.');
-  }catch(e){status(e.message)}
-};
-$('#dlAll').onclick=async()=>{
-  try{closeInline();status('Menyiapkan ZIP…');const zip=new JSZip();
-    for(let i=0;i<pages.length;i++)zip.file(fname(i),await png(i));
-    download(await zip.generateAsync({type:'blob'}),`${slug()}-${state.format}.zip`);
-    const long=IDS.filter(id=>overflow[id]);
-    status(long.length?'ZIP diunduh. Teks kepanjangan di: '+long.join(', '):'ZIP berisi 14 halaman sudah diunduh.');
-  }catch(e){status(e.message)}
-};
+const asFormat=(st,f)=>{if(st.format===f)return st;const o=clean(JSON.parse(JSON.stringify(st)));swapFormat(o);return o};
+function captionFiles(st){
+  const c=st.cap, out=[];
+  if(c.mode==='sign'){
+    const parts=IDS.filter(id=>(c.signs[id]||'').trim()).map(id=>`${st.signs[id].name.toUpperCase()}\n${c.signs[id].trim()}`);
+    if(parts.length) out.push({f:'instagram',name:'caption-instagram.txt',text:parts.join('\n\n---\n\n')});
+  }else if(c.ig.trim()) out.push({f:'instagram',name:'caption-instagram.txt',text:c.ig.trim()});
+  if(c.tt.trim()) out.push({f:'tiktok',name:'caption-tiktok.txt',text:c.tt.trim()});
+  return out;
+}
+// which: instagram | tiktok | both. Dipakai di editor maupun dashboard (tanpa membuka proyek).
+async function exportZip(st,name,which,caps=true){
+  const fs=which==='both'?['instagram','tiktok']:[which], zip=new JSZip();
+  for(const f of fs){const sf=asFormat(st,f), dir=fs.length>1?zip.folder(f):zip;
+    for(let i=0;i<pages.length;i++) dir.file(fname(i),await pngOf(sf,i));}
+  if(caps) for(const c of captionFiles(st)) if(fs.includes(c.f)) (fs.length>1?zip.folder(c.f):zip).file(c.name,c.text);
+  download(await zip.generateAsync({type:'blob'}),`${slugOf(name)}-${which==='both'?'instagram-tiktok':which}.zip`);
+}
+$('#dlBoth').onclick=async()=>{try{closeInline();status('Menyiapkan ZIP kedua format…');await exportZip(state,Store.get(current)?.name,'both');status('ZIP berisi folder instagram (1080×1350) dan tiktok (1080×1080) sudah diunduh.')}catch(e){status(e.message)}};
+$('#dlAll').onclick=async()=>{try{closeInline();status('Menyiapkan ZIP…');await exportZip(state,Store.get(current)?.name,state.format);
+  const long=IDS.filter(id=>overflow[id]);status(long.length?'ZIP diunduh. Teks kepanjangan di: '+long.join(', '):'ZIP berisi 14 halaman sudah diunduh.')}catch(e){status(e.message)}};
 $('#save').onclick=()=>download(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}),slug()+'.json');
 $('#open').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;
   const owner=current;
@@ -460,8 +471,9 @@ function card(p){
     el('h3',{textContent:p.name}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
   if(/^https?:\/\//i.test(p.link)) info.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
   info.append(
-    el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
-    el('div',{className:'row'},btn(`Utas Threads (${posts} post)`,()=>openThreads(p.id))),
+    el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn('Unduh',()=>openDl(p.id))),
+    el('div',{className:'row'},btn('Caption',()=>openCaption(p.id)),btn(`Utas Threads (${posts})`,()=>openThreads(p.id))),
+    el('div',{className:'row'},btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
     el('div',{className:'row minor'},
       btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
       btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
@@ -600,6 +612,71 @@ $('#thAI').onclick=async()=>{
 };
 $('#thDialog').addEventListener('close',()=>{if(!current)dashboard()});
 
+
+// ---- Unduh dari dashboard (popup vertikal) ----
+let dlId=null;
+function openDl(id){const p=Store.get(id); if(!p) return; dlId=id; $('#dlName').textContent=p.name; $('#dlMsg').textContent=''; $('#dlDialog').showModal()}
+document.querySelectorAll('#dlDialog [data-dl]').forEach(b=>b.onclick=async()=>{
+  const p=Store.get(dlId); if(!p) return;
+  const btns=[...document.querySelectorAll('#dlDialog [data-dl]')]; btns.forEach(x=>x.disabled=true); $('#dlMsg').textContent='Menyiapkan ZIP…';
+  try{await exportZip(clean(p.data),p.name,b.dataset.dl,$('#dlCaps').checked);$('#dlMsg').textContent='ZIP diunduh.'}
+  catch(e){$('#dlMsg').textContent=e.message}
+  finally{btns.forEach(x=>x.disabled=false)}
+});
+
+// ---- Caption Instagram / TikTok (global atau per zodiak untuk Instagram) ----
+let cp={id:null,st:null,tab:'instagram'};
+const CAPMAX={instagram:2200,tiktok:4000};
+function saveCap(){
+  if(cp.id===current){render();return}
+  const p=Store.get(cp.id); if(p) Store.update(cp.id,{data:JSON.parse(JSON.stringify(cp.st))},false);
+}
+function openCaption(id){
+  const st=projectState(id); if(!st) return;
+  cp={id,st,tab:'instagram'}; $('#capTitle').textContent='Caption: '+(Store.get(id)?.name||''); $('#capMsg').textContent='';
+  renderCaption(); $('#capDialog').showModal();
+}
+function capBox(label,value,max,onInput){
+  const ta=el('textarea',{value,rows:label?4:9,className:'thta'}), cnt=el('span',{className:'cnt'});
+  const upd=()=>{const n=Threads.len(ta.value);cnt.textContent=`${n}/${max}`;cnt.classList.toggle('over',n>max)};
+  ta.oninput=()=>{onInput(ta.value);upd();saveCap()}; upd();
+  return el('div',{className:'post'},el('div',{className:'ph'},el('b',{textContent:label||'Caption'}),cnt,
+    el('button',{type:'button',textContent:'Salin',onclick:async e=>{if(await copy(ta.value)){e.target.textContent='Tersalin ✓';setTimeout(()=>e.target.textContent='Salin',1500)}}})),ta);
+}
+function renderCaption(){
+  const {st,tab}=cp, sign=tab==='instagram'&&st.cap.mode==='sign';
+  document.querySelectorAll('#capTabs [data-cap]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cap===tab));
+  $('#capModeRow').hidden=tab!=='instagram';
+  document.querySelectorAll('input[name=capMode]').forEach(r=>r.checked=r.value===st.cap.mode);
+  $('#capCopyAll').hidden=!sign;
+  if(sign) $('#capBody').replaceChildren(...IDS.map(id=>capBox(st.signs[id].name,st.cap.signs[id]||'',CAPMAX.instagram,v=>st.cap.signs[id]=v)));
+  else{const k=tab==='tiktok'?'tt':'ig'; $('#capBody').replaceChildren(capBox('',st.cap[k],CAPMAX[tab],v=>st.cap[k]=v))}
+}
+document.querySelectorAll('#capTabs [data-cap]').forEach(b=>b.onclick=()=>{cp.tab=b.dataset.cap;$('#capMsg').textContent='';renderCaption()});
+document.querySelectorAll('input[name=capMode]').forEach(r=>r.onchange=()=>{cp.st.cap.mode=r.value;saveCap();renderCaption()});
+$('#capCopyAll').onclick=async()=>{
+  const t=IDS.filter(id=>(cp.st.cap.signs[id]||'').trim()).map(id=>`${cp.st.signs[id].name.toUpperCase()}\n${cp.st.cap.signs[id].trim()}`).join('\n\n---\n\n');
+  if(t&&await copy(t)) $('#capMsg').textContent='Semua caption disalin.';
+};
+$('#capAI').onclick=async()=>{
+  const {st,tab,id}=cp, scope=tab==='instagram'&&st.cap.mode==='sign'?'sign':'global', sources={};
+  for(const k of IDS){const t=(st.format===tab?st.signs[k].text:st.alt[k])||''; if(t.trim()) sources[k]=t.replace(/\*\*/g,'').trim().slice(0,600)}
+  $('#capAI').disabled=true; $('#capMsg').textContent='AI sedang menulis caption…';
+  try{
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({format:'caption',platform:tab,scope,topic:headerText(st),sources})});
+    if(res.status===401) return toLogin();
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data?.items) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}).`);
+    if(cp.id!==id) return;
+    if(scope==='sign') for(const k of IDS) {if(typeof data.items[k]==='string') st.cap.signs[k]=data.items[k]}
+    else st.cap[tab==='tiktok'?'tt':'ig']=data.items.caption||'';
+    saveCap(); renderCaption();
+    $('#capMsg').textContent='Caption terisi. Periksa dulu sebelum diposting.'+(data.warnings?.length?' Ada yang belum sesuai aturan bahasa.':'');
+  }catch(e){$('#capMsg').textContent=e.message}
+  finally{$('#capAI').disabled=false}
+};
+$('#capDialog').addEventListener('close',()=>{if(!current)dashboard()});
+$('#capBtn').onclick=()=>{closeInline();openCaption(current)};
 
 // ---- Cadangan semua proyek ----
 $('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.all()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);

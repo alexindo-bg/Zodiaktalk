@@ -50,6 +50,25 @@
     <div class="row"><button class="primary">Buat proyek</button><button type="button" data-close>Batal</button></div>
   </form>
 </dialog>
+<dialog id="dlDialog" class="narrow">
+  <h2>Unduh proyek</h2><p class="note" id="dlName"></p>
+  <div class="vstack">
+    <button type="button" data-dl="instagram" class="primary">Instagram<small>ZIP, 14 PNG 1080×1350</small></button>
+    <button type="button" data-dl="tiktok">TikTok<small>ZIP, 14 PNG 1080×1080</small></button>
+    <button type="button" data-dl="both">Instagram + TikTok<small>Satu ZIP berisi folder instagram dan tiktok</small></button>
+  </div>
+  <label class="opt"><input id="dlCaps" type="checkbox" checked>Sertakan caption (.txt) jika sudah dibuat</label>
+  <p class="note" id="dlMsg" role="status"></p>
+  <button type="button" data-close>Tutup</button>
+</dialog>
+<dialog id="capDialog" class="wide">
+  <h2 id="capTitle">Caption</h2>
+  <div id="capTabs" class="seg" role="group" aria-label="Platform"><button type="button" data-cap="instagram" aria-pressed="true">Instagram</button><button type="button" data-cap="tiktok" aria-pressed="false">TikTok</button></div>
+  <div id="capModeRow"><label class="opt"><input type="radio" name="capMode" value="global">Satu caption untuk seluruh karusel</label><label class="opt"><input type="radio" name="capMode" value="sign">Caption per zodiak</label></div>
+  <div class="row"><button id="capAI" type="button">Buat dengan AI</button><button id="capCopyAll" type="button" class="primary">Salin semua</button><button type="button" data-close>Tutup</button></div>
+  <p class="note" id="capMsg" role="status"></p>
+  <div id="capBody"></div>
+</dialog>
 <dialog id="thDialog" class="wide">
   <h2 id="thTitle">Ringkasan Threads</h2>
   <p class="note">Utas dibuat per zodiak: satu zodiak satu post dengan teks utuh. Threads membatasi 500 karakter per post, jadi zodiak yang lebih panjang otomatis dipecah dan ditandai <b>Next ↓</b>.</p>
@@ -75,6 +94,7 @@
   <div class="actions"><a class="btn" href="#/">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
   <div class="actions">
     <button id="upBtn"></button>
+    <button id="capBtn">Caption</button>
     <button id="dlOne">Unduh halaman ini</button>
     <button id="dlAll" class="primary">Unduh format ini (ZIP)</button><button id="dlBoth">Unduh IG + TikTok (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
   </div>

@@ -2,7 +2,7 @@
 // Environment variable: GEMINI_API_KEY (wajib), GEMINI_MODEL (opsional). Hanya untuk pengguna yang sudah login.
 // format: "instagram" (paragraf), "tiktok" (1 kalimat menohok, divalidasi), "summary" (ringkasan untuk Threads)
 import { sessionUser } from '../lib/auth.js';
-import { problems, clean, tiktokPrompt, summaryPrompt } from '../lib/tiktok.js';
+import { problems, clean, tiktokPrompt, summaryPrompt, captionPrompt, captionProblems } from '../lib/tiktok.js';
 
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 
@@ -32,11 +32,32 @@ export default async function handler(req, res) {
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Vercel.' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const format = ['tiktok', 'summary'].includes(body.format) ? body.format : 'instagram';
+  const format = ['tiktok', 'summary', 'caption'].includes(body.format) ? body.format : 'instagram';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const t0 = Date.now();
 
   try {
+    if (format === 'caption') {
+      const platform = body.platform === 'tiktok' ? 'tiktok' : 'instagram', scope = body.scope === 'sign' ? 'sign' : 'global';
+      const topic = String(body.topic || '').slice(0, 200).trim();
+      if (!topic) return res.status(400).json({ error: 'Judul/tema belum ada.' });
+      const src = body.sources && typeof body.sources === 'object' ? body.sources : {};
+      const sources = Object.fromEntries(SIGNS.filter(s => typeof src[s] === 'string' && src[s].trim()).map(s => [s, src[s].slice(0, 600)]));
+      const keys = scope === 'sign' ? Object.keys(sources) : ['caption'];
+      if (!keys.length) return res.status(400).json({ error: 'Belum ada teks zodiak sebagai bahan caption.' });
+      const max = scope === 'sign' ? 600 : platform === 'tiktok' ? 400 : 2000;
+      const tidy = s => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+      const bad = o => keys.filter(k => captionProblems(o[k]).length);
+      let items = await gemini(captionPrompt(platform, scope, topic, sources), keys, key, model);
+      const again = bad(items);
+      if (again.length && Date.now() - t0 < 30000) {
+        const fb = again.map(k => `${k}: "${tidy(items[k])}" -> ${captionProblems(items[k]).join('; ')}`).join('\n');
+        const redo = await gemini(captionPrompt(platform, scope, topic, sources, fb), again, key, model);
+        for (const k of again) if (captionProblems(redo[k]).length <= captionProblems(items[k]).length) items[k] = redo[k];
+      }
+      items = Object.fromEntries(keys.map(k => [k, tidy(items[k])]));
+      return res.status(200).json({ items, warnings: bad(items).map(id => ({ id, problems: captionProblems(items[id]) })) });
+    }
     if (format === 'summary') {
       const src = body.sources && typeof body.sources === 'object' ? body.sources : {};
       const sources = Object.fromEntries(SIGNS.filter(s => typeof src[s] === 'string' && src[s].trim()).map(s => [s, src[s].slice(0, 1200)]));
