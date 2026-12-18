@@ -11,7 +11,7 @@ function defaults(format='instagram'){
   return {
     format:tt?'tiktok':'instagram', footer:true, tag:'Talk about Zodiak', part:'Part 1',
     title:tt?'CARA SETIAP ZODIAK\nMENUNJUKKAN\nPERHATIAN':'KENDALA ZODIAK\nDALAM\nPERCINTAAN',
-    header:'', year:'2026', pink:'#ff4d8d', tail:'',
+    header:'', year:'2026', pink:'#ff4d8d', tail:'', bodyAlign:'middle', bodyDy:0, titleDy:0,
     signs:Object.fromEntries(SIGNS.map(([id,name,text])=>[id,{name,text:tt?TT_SAMPLE[id]:text,size:0}])),
     alt:Object.fromEntries(SIGNS.map(([id,,text])=>[id,tt?text:TT_SAMPLE[id]]))
   };
@@ -22,6 +22,8 @@ function clean(d){
   for(const k of ['tag','part','title','header','year','tail']) if(typeof d[k]==='string') s[k]=d[k];
   if(typeof d.pink==='string'&&/^#[0-9a-f]{6}$/i.test(d.pink)) s.pink=d.pink;
   if(typeof d.footer==='boolean') s.footer=d.footer;
+  if(d.bodyAlign==='top'||d.bodyAlign==='middle') s.bodyAlign=d.bodyAlign;
+  for(const k of ['bodyDy','titleDy']) if(Number.isFinite(d[k])) s[k]=Math.max(-300,Math.min(300,Math.round(d[k])));
   for(const id of IDS) if(typeof d.alt?.[id]==='string') s.alt[id]=d.alt[id];
   for(const id of IDS){const x=d.signs?.[id]; if(!x) continue;
     if(typeof x.name==='string') s.signs[id].name=x.name;
@@ -90,12 +92,18 @@ function body(c,id,st,cfg){
   }
   if(st===state) overflow[id]=y+(lines.length-1)*lh>bottom;
   c.textAlign='left';
+  let y0=y;
+  if(st.bodyAlign==='middle'){ // pusatkan blok teks secara vertikal di area antara label zodiak dan footer
+    const blockH=(lines.length-1)*lh+size, area=bottom-cfg.top;
+    if(blockH<area) y0=cfg.top+(area-blockH)/2+size*.78;
+  }
+  y0+=st.bodyDy||0;
   lines.forEach((l,i)=>{
     const total=l.words.reduce((a,w)=>a+w.w,0), n=l.words.length-1;
     const gap=!l.last&&n?(width-total)/n:c.measureText(' ').width;
     let px=x;
     l.words.forEach((w,j)=>{
-      w.parts.forEach(p=>{c.fillStyle=p.hi?st.pink:'#000';c.fillText(p.t,px,y+i*lh);px+=c.measureText(p.t).width});
+      w.parts.forEach(p=>{c.fillStyle=p.hi?st.pink:'#000';c.fillText(p.t,px,y0+i*lh);px+=c.measureText(p.t).width});
       if(j<n) px+=gap;
     });
   });
@@ -110,7 +118,7 @@ function coverIG(c,st){
   const lines=st.title.split('\n').map(t=>t.trim().toUpperCase()).filter(Boolean);
   let size=96; const widest=()=>Math.max(0,...lines.map((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;return c.measureText(t).width}));
   while(size>20&&(widest()>870||lines.length*size*.93>430))size--;
-  const lh=size*.93, y0=740-Math.max(0,lines.length-3)*lh/2; c.fillStyle='#000';
+  const lh=size*.93, y0=740-Math.max(0,lines.length-3)*lh/2+(st.titleDy||0); c.fillStyle='#000';
   lines.forEach((t,i)=>{c.font=`${i?600:800} ${size}px ${COVER}`;c.fillText(t,106,y0+i*lh)});
   if(st.footer){
     c.font='italic 300 23px Poppins, sans-serif';
@@ -133,7 +141,7 @@ function signIG(c,id,st){
   c.fillStyle='#000';c.beginPath();c.roundRect(109,264,440,91,45);c.fill();
   c.fillStyle='#fff';c.textBaseline='middle';fit(c,s.name,800,62,HEAD,380);c.fillText(s.name,329,312);c.textBaseline='alphabetic';
   c.drawImage(img['icon-'+id],895,257);
-  body(c,id,st,{x:106,y:450,w:884,bottom:st.footer?1180:1290,start:37,lh:1.36});
+  body(c,id,st,{x:106,y:450,top:395,w:884,bottom:st.footer?1190:1290,start:37,lh:1.36});
   if(st.footer){
     c.drawImage(img['logo-footer'],95,1215);
     c.fillStyle='#000';c.textAlign='right';c.font=`800 17px ${HEAD}`;c.fillText('Connect with Unveils!',989,1254);
@@ -152,7 +160,7 @@ function coverTT(c,st){
   let size=91; const widest=()=>Math.max(0,...lines.map(t=>{c.font=`700 ${size}px ${TTCOVER}`;c.letterSpacing=(-.022*size).toFixed(2)+'px';return c.measureText(t).width}));
   while(size>20&&(widest()>740||lines.length*size*.94>400))size--;
   c.font=`700 ${size}px ${TTCOVER}`;c.letterSpacing=(-.022*size).toFixed(2)+'px';
-  const lh=size*.94, y0=693-(lines.length-1)*lh/2+(size-91)*.1; c.fillStyle='#000';c.textAlign='left';
+  const lh=size*.94, y0=693-(lines.length-1)*lh/2+(size-91)*.1+(st.titleDy||0); c.fillStyle='#000';c.textAlign='left';
   lines.forEach((t,i)=>c.fillText(t,182,y0+i*lh));
   c.letterSpacing='0px';
   if(st.footer){
@@ -168,7 +176,7 @@ function signTT(c,id,st){
   c.fillStyle='#000';c.beginPath();c.roundRect(100,276,475,96,48);c.fill();
   c.fillStyle='#fff';c.textBaseline='middle';fit(c,s.name,800,65,HEAD,420);c.fillText(s.name,337.5,326);c.textBaseline='alphabetic';
   const ic=img['icon-'+id], k=97/90; c.drawImage(ic,845-5*k,276-6*k,ic.width*k,ic.height*k);
-  body(c,id,st,{x:101,y:470,w:839,bottom:st.footer?950:1040,start:48,lh:1.39});
+  body(c,id,st,{x:101,y:470,top:410,w:839,bottom:st.footer?960:1040,start:48,lh:1.39});
   if(st.footer){
     c.drawImage(img['tt-logo-footer'],95,975);
     c.fillStyle='#000';c.textAlign='right';c.font=`800 17px ${HEAD}`;c.fillText('Connect with Unveils!',946,1007);
@@ -193,7 +201,9 @@ function applyFormat(){
   const [w,h]=dimsOf(state);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   thumbs.forEach(t=>{const th=Math.round(216*h/w);if(t.t.height!==th||t.t.width!==216){t.t.width=216;t.t.height=th}});
-  $('#fmt').value=state.format; $('#wm').checked=state.footer;
+  document.querySelectorAll('#fmtBtns [data-fmt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fmt===state.format));
+  $('#wm').checked=state.footer; $('#bodyAlign').value=state.bodyAlign; $('#bodyDy').value=state.bodyDy; $('#titleDy').value=state.titleDy;
+  $('#bodyDyV').textContent=state.bodyDy; $('#titleDyV').textContent=state.titleDy;
 }
 function thumb(i){const c=thumbs[i].t.getContext('2d');c.setTransform(.2,0,0,.2,0,0);draw(c,i)}
 function warn(){const w=$('#overflow');if(w)w.hidden=!overflow[pages[page]]}
@@ -273,7 +283,15 @@ function swapFormat(st){
   for(const id of IDS){const s=st.signs[id],a=st.alt[id]||'';st.alt[id]=s.text;s.text=a;s.size=0}
   if(st.format==='tiktok'&&!st.part) st.part='Part 1';
 }
-$('#fmt').onchange=e=>{if((e.target.value==='tiktok')!==(state.format==='tiktok')) swapFormat(state);aiUi();applyFormat();panel();render(true)};
+document.querySelectorAll('#fmtBtns [data-fmt]').forEach(b=>b.onclick=()=>{
+  closeInline();
+  if(b.dataset.fmt==='threads'){openThreads(current);return}
+  if((b.dataset.fmt==='tiktok')!==(state.format==='tiktok')) swapFormat(state);
+  aiUi();applyFormat();panel();render(true);
+});
+$('#bodyAlign').onchange=e=>{state.bodyAlign=e.target.value==='top'?'top':'middle';render(true)};
+for(const k of ['bodyDy','titleDy']) $('#'+k).oninput=e=>{state[k]=+e.target.value||0;$('#'+k+'V').textContent=state[k];render(true)};
+$('#posReset').onclick=()=>{state.bodyAlign='middle';state.bodyDy=0;state.titleDy=0;applyFormat();render(true)};
 $('#wm').onchange=e=>{state.footer=e.target.checked;render(true)};
 
 // ---- Isi massal ----
@@ -581,7 +599,7 @@ $('#thAI').onclick=async()=>{
   finally{$('#thAI').disabled=false}
 };
 $('#thDialog').addEventListener('close',()=>{if(!current)dashboard()});
-$('#thBtn').onclick=()=>{closeInline();openThreads(current)};
+
 
 // ---- Cadangan semua proyek ----
 $('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.all()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);

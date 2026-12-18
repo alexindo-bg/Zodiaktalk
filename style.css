@@ -87,3 +87,7 @@ dialog.wide{width:min(640px,calc(100vw - 32px));max-height:92vh;overflow:auto}
 .ph{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.ph .cnt{margin-left:auto;font-size:12px;color:#555}.ph .cnt.over{color:#b00020;font-weight:700}
 .ph button{font-size:12px;padding:4px 12px}
 .thta{margin:0;line-height:1.45}
+
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;padding:8px 6px}
+.seg button[aria-pressed=true]{background:#000;color:#fff;border-color:#000}
+input[type=range]{padding:0}

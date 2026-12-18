@@ -75,7 +75,6 @@
   <div class="actions"><a class="btn" href="#/">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
   <div class="actions">
     <button id="upBtn"></button>
-    <button id="thBtn">Ringkasan Threads</button>
     <button id="dlOne">Unduh halaman ini</button>
     <button id="dlAll" class="primary">Unduh format ini (ZIP)</button><button id="dlBoth">Unduh IG + TikTok (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
   </div>
@@ -93,7 +92,15 @@
     </div>
     <div class="box">
       <h2>Desain</h2>
-      <label>Format<select id="fmt"><option value="tiktok">TikTok 1080×1080</option><option value="instagram">Instagram 1080×1350</option></select></label>
+      <div id="fmtBtns" class="seg" role="group" aria-label="Format">
+        <button type="button" data-fmt="instagram" aria-pressed="false">Instagram</button>
+        <button type="button" data-fmt="tiktok" aria-pressed="false">TikTok</button>
+        <button type="button" data-fmt="threads">Threads</button>
+      </div>
+      <label>Posisi teks isi<select id="bodyAlign"><option value="middle">Tengah (otomatis, tanpa jarak kosong)</option><option value="top">Atas</option></select></label>
+      <label>Geser teks isi ke bawah/atas: <b id="bodyDyV">0</b> px<input id="bodyDy" type="range" min="-300" max="300" step="2" value="0"></label>
+      <label>Geser judul sampul ke bawah/atas: <b id="titleDyV">0</b> px<input id="titleDy" type="range" min="-300" max="300" step="2" value="0"></label>
+      <button id="posReset" type="button">Kembalikan posisi otomatis</button>
       <label class="opt"><input id="wm" type="checkbox" checked>Pakai watermark bawah (ZODIAKTALK dan Connect with Unveils!)</label>
     </div>
     <div class="box">
