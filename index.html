@@ -52,9 +52,10 @@
 </dialog>
 <dialog id="thDialog" class="wide">
   <h2 id="thTitle">Ringkasan Threads</h2>
-  <p class="note">Threads membatasi 500 karakter per post. Jika ringkasan lebih panjang, otomatis dipecah menjadi utas: post 1 adalah post utama, post berikutnya ditandai <b>Next ↓</b> dan menjadi utas lanjutan (tambahan utasan).</p>
-  <label>Teks penutup (opsional, ditambahkan di akhir)<input id="thTail" maxlength="200"></label>
-  <div class="row"><button id="thAI" type="button">Ringkas dengan AI</button><button id="thReset" type="button" hidden>Pakai ringkasan otomatis</button><button id="thCopyAll" type="button" class="primary">Salin semua</button><button type="button" data-close>Tutup</button></div>
+  <p class="note">Utas dibuat per zodiak: satu zodiak satu post dengan teks utuh. Threads membatasi 500 karakter per post, jadi zodiak yang lebih panjang otomatis dipecah dan ditandai <b>Next ↓</b>.</p>
+  <label class="opt"><input id="thTitleOn" type="checkbox" checked>Sertakan post judul di awal utas</label>
+  <label>Teks penutup (opsional, jadi post terakhir)<input id="thTail" maxlength="200"></label>
+  <div class="row"><button id="thAI" type="button">Ringkas dengan AI (opsional)</button><button id="thReset" type="button" hidden>Pakai ringkasan otomatis</button><button id="thCopyAll" type="button" class="primary">Salin semua</button><button type="button" data-close>Tutup</button></div>
   <p class="note" id="thInfo"></p><p class="note" id="thMsg" role="status"></p>
   <div id="thPosts"></div>
   <p class="note">Edit di kotak ini tidak disimpan ke proyek. Salin dulu sebelum menutup.</p>

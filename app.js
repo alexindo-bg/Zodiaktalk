@@ -443,7 +443,7 @@ function card(p){
   if(/^https?:\/\//i.test(p.link)) info.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
   info.append(
     el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
-    el('div',{className:'row'},btn(`Ringkasan Threads (${posts} post)`,()=>openThreads(p.id))),
+    el('div',{className:'row'},btn(`Utas Threads (${posts} post)`,()=>openThreads(p.id))),
     el('div',{className:'row minor'},
       btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
       btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
@@ -534,12 +534,12 @@ let th={id:null,over:null};
 const projectState=id=>id===current?state:(Store.get(id)?clean(Store.get(id).data):null);
 function openThreads(id){
   const st=projectState(id); if(!st) return;
-  th={id,over:null}; $('#thTitle').textContent='Ringkasan Threads: '+(Store.get(id)?.name||'');
+  th={id,over:null};$('#thTitleOn').checked=true; $('#thTitle').textContent='Ringkasan Threads: '+(Store.get(id)?.name||'');
   $('#thTail').value=st.tail; $('#thMsg').textContent=''; renderThreads(); $('#thDialog').showModal();
 }
 function renderThreads(){
   const st=projectState(th.id); if(!st) return;
-  const r=Threads.build(st,{overrides:th.over});
+  const r=Threads.build(st,{overrides:th.over,title:$('#thTitleOn').checked});
   $('#thPosts').replaceChildren(...r.posts.map((p,i)=>{
     const ta=el('textarea',{value:p.text,rows:Math.min(12,Math.max(5,p.text.split('\n').length+1)),className:'thta'});
     const cnt=el('span',{className:'cnt'});
@@ -547,13 +547,14 @@ function renderThreads(){
     ta.oninput=upd; upd();
     return el('div',{className:'post'},
       el('div',{className:'ph'},
-        el('span',{className:'tag '+(p.kind==='main'?'':'cont'),textContent:p.kind==='main'?'Post utama':`Utas lanjutan ${i+1} (tambahan utasan)`}),cnt,
+        el('span',{className:'tag '+(p.kind==='main'?'':'cont'),textContent:(p.kind==='main'?'Post utama':`Utas lanjutan ${i}`)+(p.label?' · '+p.label:'')}),cnt,
         el('button',{type:'button',textContent:'Salin',onclick:async e=>{if(await copy(ta.value)){e.target.textContent='Tersalin ✓';setTimeout(()=>e.target.textContent='Salin',1500)}}})),
       ta);
   }));
-  $('#thInfo').textContent=r.single?'Muat dalam 1 post.':`${r.posts.length} post: post 1 adalah post utama, post 2-${r.posts.length} adalah utas lanjutan. Posting sebagai balasan berurutan; setiap post diberi penanda (n/total) dan "Next ↓".`;
+  $('#thInfo').textContent=r.single?'Hanya 1 post.':`${r.posts.length} post: post 1 adalah post utama, sisanya utas lanjutan (satu zodiak per post, teks utuh). Posting berurutan sebagai balasan. Zodiak yang lebih dari 500 karakter dipecah dengan penanda "Next ↓".`;
   $('#thReset').hidden=!th.over;
 }
+$('#thTitleOn').onchange=renderThreads;
 $('#thTail').onchange=e=>{
   const v=e.target.value.slice(0,200), id=th.id;
   if(id===current){state.tail=v;render()}

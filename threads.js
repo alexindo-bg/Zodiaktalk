@@ -24,36 +24,36 @@
     }
     if (cur) out.push(cur); return out;
   }
-  // st = data proyek; opts.overrides = { id: teks ringkas } (mis. dari AI)
-  function build(st, opts = {}) {
-    const ov = opts.overrides || {}, max = opts.maxLine || 150;
-    const blocks = [];
-    let head = pageTitle(st);
-    if (st.format === 'tiktok' && (st.part || '').trim()) head += ` (${st.part.trim()})`;
-    if (head) blocks.push(head);
-    for (const [id, sign] of Object.entries(st.signs || {})) {
-      const name = titleCase(sign.name);
-      const raw = String(ov[id] ?? shorten(sign.text, max)).trim();
-      if (!raw) continue;
-      blocks.push(raw.toLowerCase().startsWith(name.toLowerCase()) ? raw : `${name}: ${raw}`);
-    }
-    const tail = (st.tail || '').trim(); if (tail) blocks.push(tail);
-
-    const all = blocks.join(SEP);
-    if (len(all) <= LIMIT) return { posts: [{ text: all, len: len(all), kind: 'main' }], single: true };
-
-    const cap = LIMIT - RESERVE, parts = [];
-    let cur = '';
-    for (const b of blocks.flatMap(b => len(b) > cap ? chunk(b, cap) : [b])) {
-      if (cur && len(cur + SEP + b) > cap) { parts.push(cur); cur = b; } else cur = cur ? cur + SEP + b : b;
+  // Satu zodiak = satu post (teks utuh, tidak dipotong). Hanya jika satu zodiak lebih dari
+  // 500 karakter, dipecah per kalimat menjadi post lanjutan: (1/2) Next ↓, (2/2).
+  function splitSign(text) {
+    if (len(text) <= LIMIT) return [text];
+    const cap = LIMIT - RESERVE, parts = []; let cur = '';
+    const units = text.split(/(?<=[.!?])\s+/).flatMap(u => len(u) > cap ? chunk(u, cap) : [u]);
+    for (const u of units) {
+      if (cur && len(cur + ' ' + u) > cap) { parts.push(cur); cur = u; } else cur = cur ? cur + ' ' + u : u;
     }
     if (cur) parts.push(cur);
     const n = parts.length;
-    const posts = parts.map((t, i) => {
-      const text = i < n - 1 ? `${t}${SEP}(${i + 1}/${n}) Next ↓` : `${t}${SEP}(${n}/${n})`;
-      return { text, len: len(text), kind: i ? 'cont' : 'main' };
-    });
-    return { posts, single: false };
+    return parts.map((t, i) => i < n - 1 ? `${t}${SEP}(${i + 1}/${n}) Next ↓` : `${t}${SEP}(${n}/${n})`);
+  }
+  // st = data proyek; opts.overrides = { id: teks pengganti }; opts.title = false untuk tanpa post judul
+  function build(st, opts = {}) {
+    const ov = opts.overrides || {}, posts = [];
+    const add = (text, label) => posts.push({ text, len: len(text), kind: posts.length ? 'cont' : 'main', label });
+    if (opts.title !== false) {
+      let head = pageTitle(st);
+      if (st.format === 'tiktok' && (st.part || '').trim()) head += ` (${st.part.trim()})`;
+      if (head) add(head, 'Judul');
+    }
+    for (const [id, sign] of Object.entries(st.signs || {})) {
+      const raw = String(ov[id] ?? sign.text ?? '').replace(/\*\*/g, '').replace(/[ \t]+\n/g, '\n').trim();
+      if (!raw) continue;
+      const name = titleCase(sign.name);
+      splitSign(raw).forEach(t => add(t, name));
+    }
+    const tail = (st.tail || '').trim(); if (tail) add(tail, 'Penutup');
+    return { posts, single: posts.length <= 1 };
   }
   const api = { LIMIT, build, shorten, titleCase, len };
   g.Threads = api;
