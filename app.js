@@ -465,20 +465,19 @@ $('#upUndo').onclick=()=>saveUpload({uploaded:null,link:''});
 function card(p){
   const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,onclick:fn,className:cls});
   const st=clean(p.data), posts=Threads.build(st).posts.length;
-  const preview=btn('',()=>open_(p.id),'preview'); preview.setAttribute('aria-label','Buka '+p.name); preview.append(coverThumb(p.data));
-  const info=el('div',{className:'info'},
-    el('div',{className:'tags'},uploadBadge(p),el('span',{className:'tag',textContent:fmtName(st.format)})),
-    el('h3',{textContent:p.name}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
-  if(/^https?:\/\//i.test(p.link)) info.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
-  info.append(
-    el('div',{className:'row'},btn('Buka',()=>open_(p.id),'primary'),btn('Unduh',()=>openDl(p.id))),
-    el('div',{className:'row'},btn('Caption',()=>openCaption(p.id)),btn(`Utas Threads (${posts})`,()=>openThreads(p.id))),
-    el('div',{className:'row'},btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id))),
-    el('div',{className:'row minor'},
+  const preview=btn('',()=>open_(p.id),'thumb'); preview.setAttribute('aria-label','Buka '+p.name); preview.append(coverThumb(p.data));
+  const badge=uploadBadge(p); badge.onclick=()=>askUpload(p.id); badge.title=p.uploaded?'Ubah status upload':'Tandai sudah diupload';
+  const meta=el('div',{className:'meta'},badge,el('span',{className:'tag',textContent:fmtName(st.format)}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
+  if(/^https?:\/\//i.test(p.link)) meta.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
+  const main=el('div',{className:'main'},el('h3',{textContent:p.name}),meta);
+  const menu=el('details',{className:'more'},el('summary',{textContent:'⋯',title:'Lainnya','aria-label':'Aksi lainnya'}),
+    el('div',{className:'menu'},
+      btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id)),
       btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
       btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
       btn('Hapus',()=>{if(confirm(`Hapus proyek "${p.name}"? Tindakan ini tidak bisa dibatalkan.`)){Store.remove(p.id);dashboard()}},'danger')));
-  return el('article',{className:'card'},preview,info);
+  const acts=el('div',{className:'acts'},btn('Buka',()=>open_(p.id),'primary'),btn('Unduh',()=>openDl(p.id)),btn('Caption',()=>openCaption(p.id)),btn(`Threads (${posts})`,()=>openThreads(p.id)),menu);
+  return el('article',{className:'card'},preview,main,acts);
 }
 function dashboard(){
   const all=Store.all().sort((a,b)=>b.updated-a.updated), done=all.filter(p=>p.uploaded).length;
