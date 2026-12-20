@@ -93,18 +93,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ items, warnings });
     }
 
-    const tone = String(body.tone || 'santai').slice(0, 200);
+    const tone = String(body.tone || 'santai').slice(0, 2500);
     const words = Math.min(300, Math.max(30, Number(body.words) || 75));
-    const bad = o => signs.filter(s => typeof o[s] !== 'string' || !o[s].trim() || styleProblems(o[s]).length || wordCount(o[s]) > 350);
+    const bad = o => signs.filter(s => typeof o[s] !== 'string' || !o[s].trim() || styleProblems(o[s]).length || wordCount(o[s]) > 350 || wordCount(o[s]) < Math.round(words * 0.8));
     const items = await gemini(paragraphPrompt(topic, signs, tone, words), signs, key, model);
     for (let attempt = 0; attempt < 2; attempt++) { // tulis ulang hanya paragraf yang melanggar aturan
       const again = bad(items);
       if (!again.length || Date.now() - t0 > 30000) break;
-      const fb = again.map(s => `${s}: ${styleProblems(items[s]).join('; ') || 'terlalu panjang/kosong'}`).join('\n');
+      const fb = again.map(s => `${s}: ${styleProblems(items[s]).join('; ') || `${wordCount(items[s])} kata, terlalu pendek: tulis minimal ${Math.round(words * 0.9)} kata`}`).join('\n');
       const redo = await gemini(paragraphPrompt(topic, again, tone, words, fb), again, key, model);
-      for (const s of again) if (typeof redo[s] === 'string' && styleProblems(redo[s]).length <= styleProblems(items[s]).length) items[s] = redo[s];
+      for (const s of again) if (typeof redo[s] === 'string' && styleProblems(redo[s]).length <= styleProblems(items[s]).length && (styleProblems(redo[s]).length < styleProblems(items[s]).length || wordCount(redo[s]) > wordCount(items[s]))) items[s] = redo[s];
     }
-    const warnings = bad(items).map(id => ({ id, problems: styleProblems(items[id]) })).filter(w => w.problems.length);
+    const warnings = bad(items).map(id => ({ id, problems: [...styleProblems(items[id]), ...(wordCount(items[id]) < Math.round(words * 0.8) ? [`hanya ${wordCount(items[id])} kata`] : [])] }));
     return res.status(200).json({ items, warnings });
   } catch (e) {
     return res.status(502).json({ error: e.upstream ? e.message : 'AI gagal menjawab dengan benar. Coba lagi.' });

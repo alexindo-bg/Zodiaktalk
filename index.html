@@ -129,8 +129,14 @@
       <label>Tema / judul<input id="aiTopic" placeholder="Kosongkan = pakai judul proyek"></label>
       <p class="note" id="aiRules">Aturan TikTok: 1 kalimat 12-18 kata, santai dan blak-blakan, tanpa "lo/lu/kamu", tanpa kata puitis atau perumpamaan. Kalimat yang melanggar otomatis ditulis ulang.</p>
       <div id="aiIg" hidden>
-        <label>Gaya bahasa<input id="aiTone" value="santai, gaul, seperti caption media sosial Indonesia"></label>
-        <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="300" value="75"></label>
+        <label>Gaya bahasa<textarea id="aiTone" rows="6">Gaya penulisan harus seperti obrolan santai di Threads: ringan, ngena, dan pakai bahasa sehari-hari yang gampang dipahami. Hindari kata-kata puitis, abstrak, atau kiasan seperti "hangat", "petualang", "imajinasi", "stabil", "benteng", "tulus", "seru", "kecepatan", "aman", "unik", "monoton", "dunia", "mimpi", "topik" atau "out of the box". Jangan pakai kata "lo" atau "kamu". Juga jangan bahas soal kirim meme, video lucu, ajak makan, atau langsung bertindak nyata, pergi ke gym (kegiatan gym dan kegiatan gym push up pull up), pergi ke pantai dan kata absurd lainnya. Gunakan penjelasan yang mudah dipahami dan nyambung, jangan gunakan ibarat.
+
+**Specific Requirements**: Tulis satu paragraf untuk setiap zodiak dengan nada ngena, nggak maksa, dan terasa seperti opini orang biasa yang ngobrol santai. Boleh gunakan bahasa informal. Mulai dari zodiak Aries. Jangan pakai format daftar atau bullet, tulisan harus mengalir seperti postingan Threads biasa atau untuk media sosial.
+
+**Output Format**: Satu paragraf deskripsi maksimal 350 kata, ngena, dan cocok dibaca cepat tapi related ketika dibaca.
+
+**Important Notes**: Pastikan tidak menggunakan kata-kata yang dilarang, tidak menggunakan "lo" atau "kamu", dan tidak membahas topik yang dilarang.</textarea></label>
+        <label>Panjang teks (kata)<input id="aiWords" type="number" min="30" max="300" value="110"></label>
       </div>
       <div class="row"><button id="aiAll" class="primary">Buat 12 zodiak</button><button id="aiOne">Zodiak ini saja</button></div>
     </div>
