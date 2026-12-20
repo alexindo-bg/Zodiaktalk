@@ -2,7 +2,7 @@
 // Environment variable: GEMINI_API_KEY (wajib), GEMINI_MODEL (opsional). Hanya untuk pengguna yang sudah login.
 // format: "instagram" (paragraf), "tiktok" (1 kalimat menohok, divalidasi), "summary" (ringkasan untuk Threads)
 import { sessionUser } from '../lib/auth.js';
-import { problems, clean, tiktokPrompt, summaryPrompt, captionPrompt, captionProblems, captionFooter, hookOnly, styleProblems, paragraphPrompt, wordCount } from '../lib/tiktok.js';
+import { problems, clean, tiktokPrompt, summaryPrompt, captionPrompt, captionProblems, captionFooter, hookOnly, styleProblems, paragraphPrompt, wordCount, titlesPrompt, isUsedTitle } from '../lib/tiktok.js';
 
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 
@@ -32,11 +32,30 @@ export default async function handler(req, res) {
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Vercel.' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const format = ['tiktok', 'summary', 'caption'].includes(body.format) ? body.format : 'instagram';
+  const format = ['tiktok', 'summary', 'caption', 'titles'].includes(body.format) ? body.format : 'instagram';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const t0 = Date.now();
 
   try {
+    if (format === 'titles') {
+      const count = Math.min(10, Math.max(1, Number(body.count) || 5));
+      const direction = String(body.direction || '').slice(0, 150).trim();
+      const used = (Array.isArray(body.used) ? body.used : []).map(x => String(x).slice(0, 120).trim()).filter(Boolean).slice(0, 300);
+      const keys = Array.from({ length: count }, (_, i) => 'j' + (i + 1));
+      const tidy = s => String(s ?? '').replace(/["“”\n]/g, ' ').replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim().slice(0, 80);
+      const problem = (s, taken) => !s ? 'kosong' : isUsedTitle(s, used) ? 'topik sudah pernah dibahas' : isUsedTitle(s, taken) ? 'mirip judul lain' : styleProblems(s)[0] || '';
+      let titles = [];
+      let fb = '';
+      for (let attempt = 0; attempt < 3 && titles.length < count; attempt++) {
+        if (attempt && Date.now() - t0 > 40000) break;
+        const need = count - titles.length, ks = keys.slice(0, need);
+        const items = await gemini(titlesPrompt(need, direction, [...used, ...titles], fb), ks, key, model);
+        const rejected = [];
+        for (const k of ks) { const s = tidy(items[k]), p = problem(s, titles); if (!p) titles.push(s); else rejected.push(`"${s}": ${p}`); }
+        fb = rejected.join('\n');
+      }
+      return res.status(200).json({ titles, short: titles.length < count });
+    }
     if (format === 'caption') {
       const platform = body.platform === 'tiktok' ? 'tiktok' : 'instagram', scope = body.scope === 'sign' ? 'sign' : 'global';
       const topic = String(body.topic || '').slice(0, 200).trim();

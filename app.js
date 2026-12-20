@@ -703,6 +703,45 @@ $('#thAI').onclick=async()=>{
 $('#thDialog').addEventListener('close',()=>{if(!current)dashboard()});
 
 
+// ---- Generate judul pembahasan zodiak (menghindari topik yang sudah ada di proyek) ----
+const usedTitles=()=>{
+  const out=new Map();
+  for(const p of Store.all()){const d=p.data||{};
+    for(const v of [d.title,d.header,p.name]){const t=String(v||'').replace(/\s+/g,' ').trim(); if(t&&!out.has(t.toLowerCase())) out.set(t.toLowerCase(),t)}}
+  return [...out.values()];
+};
+function openIdeas(){
+  $('#ttMsg').textContent=''; $('#ttList').replaceChildren();
+  $('#ttUsed').textContent=`${usedTitles().length} judul/topik yang sudah ada di proyek akan dihindari.`;
+  $('#ttDialog').showModal();
+}
+document.querySelectorAll('.ideasBtn').forEach(b=>b.onclick=openIdeas);
+$('#ttGo').onclick=async()=>{
+  const btn=$('#ttGo'), used=usedTitles(); btn.disabled=true; $('#ttMsg').textContent='AI sedang mencari judul…';
+  try{
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({format:'titles',count:+$('#ttCount').value,direction:$('#ttDir').value.trim(),used})});
+    if(res.status===401) return toLogin();
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data?.titles) throw new Error(data?.error||`Server AI tidak tersedia (kode ${res.status}).`);
+    $('#ttMsg').textContent=data.titles.length?(data.short?`Hanya ${data.titles.length} judul baru yang lolos (sisanya mirip topik lama). Coba lagi dengan arahan berbeda.`:'Judul baru, belum pernah dibahas. Pilih satu untuk dijadikan proyek.'):'Tidak ada judul baru yang lolos. Coba arahan tema yang berbeda.';
+    $('#ttList').replaceChildren(...data.titles.map(t=>{
+      const mk=fmt=>async e=>{
+        const d=defaults(fmt); d.title=t.toUpperCase(); for(const id of IDS) d.signs[id].text='';
+        const p=Store.add(t.replace(/\b\w/g,c=>c.toUpperCase()).slice(0,80),d);
+        if(!p) return alert('Proyek gagal disimpan.');
+        e.target.textContent='Dibuat ✓'; e.target.disabled=true; dashboard();
+      };
+      return el('div',{className:'idea'},el('b',{textContent:t}),
+        el('div',{className:'row'},
+          el('button',{type:'button',textContent:'Buat proyek TikTok',className:'primary',onclick:mk('tiktok')}),
+          el('button',{type:'button',textContent:'Buat proyek Instagram',onclick:mk('instagram')}),
+          el('button',{type:'button',textContent:'Salin',onclick:async e=>{if(await copy(t)){e.target.textContent='Tersalin ✓'}}})));
+    }));
+  }catch(e){$('#ttMsg').textContent=e.message}
+  finally{btn.disabled=false}
+};
+
 // ---- Unduh dari dashboard (popup vertikal) ----
 let dlId=null;
 function openDl(id){const p=Store.get(id); if(!p) return; dlId=id; $('#dlName').textContent=p.name; $('#dlMsg').textContent=''; $('#dlDialog').showModal()}

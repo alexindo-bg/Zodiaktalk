@@ -150,3 +150,4 @@ body[data-view=home] #paneMon,body[data-view=monitor] #paneHome{display:none}
 header nav.nav{flex-direction:row;background:none;padding:0;overflow:visible}
 .mbar input,.mbar select{width:auto;margin:0}.mbar input{flex:1}.mbar select{flex:none}
 .upz{font-size:12px;margin-right:auto}.upz input{width:auto;margin:0}
+.idea{border:1px solid #ddd;border-radius:12px;padding:10px 12px;margin-bottom:8px}.idea b{display:block;margin-bottom:8px}.idea .row button{font-size:12px;padding:5px 12px}
