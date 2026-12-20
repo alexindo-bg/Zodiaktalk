@@ -40,7 +40,7 @@
   // st = data proyek; opts.overrides = { id: teks pengganti }; opts.title = false untuk tanpa post judul
   function build(st, opts = {}) {
     const ov = opts.overrides || {}, posts = [];
-    const add = (text, label) => posts.push({ text, len: len(text), kind: posts.length ? 'cont' : 'main', label });
+    const add = (text, label, id) => posts.push({ text, len: len(text), kind: posts.length ? 'cont' : 'main', label, id });
     if (opts.title !== false) {
       let head = pageTitle(st);
       if (st.format === 'tiktok' && (st.part || '').trim()) head += ` (${st.part.trim()})`;
@@ -50,7 +50,7 @@
       const raw = String(ov[id] ?? sign.text ?? '').replace(/\*\*/g, '').replace(/[ \t]+\n/g, '\n').trim();
       if (!raw) continue;
       const name = titleCase(sign.name);
-      splitSign(raw).forEach(t => add(t, name));
+      splitSign(raw).forEach(t => add(t, name, id));
     }
     const tail = (st.tail || '').trim(); if (tail) add(tail, 'Penutup');
     return { posts, single: posts.length <= 1 };

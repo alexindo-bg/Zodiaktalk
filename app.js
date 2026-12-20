@@ -474,19 +474,26 @@ function askUpload(id){
 }
 let up=null;
 function renderUp(){
-  const {u}=up;
+  const {u,names}=up;
   $('#upPlats').replaceChildren(...PLATS.map(([pl,label])=>{
-    const s=u[pl], n=upCount(u,pl), full=n===IDS.length;
+    const s=u[pl], n=upCount(u,pl), full=n===IDS.length, perSign=pl==='threads';
+    const setDate=()=>{if(!s.date){s.date=today();dateEl.value=s.date}};
+    const boxes=[];
+    const sync=()=>{const c=upCount(u,pl);cb.checked=c===IDS.length;row.classList.toggle('full',cb.checked);if(cnt)cnt.textContent=` ${c}/${IDS.length} zodiak`};
     const cb=el('input',{type:'checkbox',checked:full,onchange:()=>{
       IDS.forEach(i=>{if(cb.checked)s.signs[i]=true;else delete s.signs[i]});
-      if(cb.checked&&!s.date){s.date=today();dateEl.value=s.date}
-      row.classList.toggle('full',cb.checked);
+      boxes.forEach(x=>x.checked=cb.checked); if(cb.checked)setDate(); sync();
     }});
+    const cnt=perSign?el('small'):(n&&!full?el('small',{textContent:` (sebagian: ${n}/${IDS.length} zodiak)`}):null);
     const dateEl=el('input',{type:'date',value:s.date,onchange:()=>s.date=dateEl.value});
     const linkEl=el('input',{type:'url',value:s.link,placeholder:'Link postingan (opsional)',oninput:()=>s.link=linkEl.value.trim()});
     const row=el('div',{className:'plat'+(full?' full':'')},
-      el('label',{className:'opt platname'},cb,el('b',{textContent:label}),n&&!full?el('small',{textContent:` (sebagian: ${n}/${IDS.length} zodiak)`}):''),
-      el('div',{className:'row two'},el('label',{},'Tanggal',dateEl),el('label',{},'Link',linkEl)));
+      el('label',{className:'opt platname'},cb,el('b',{textContent:label+(perSign?' (semua zodiak)':'')}),cnt||''));
+    if(perSign) row.append(el('div',{className:'zchips'},...IDS.map(i=>{
+      const x=el('input',{type:'checkbox',checked:!!s.signs[i],onchange:()=>{if(x.checked){s.signs[i]=true;setDate()}else delete s.signs[i];sync()}});
+      boxes.push(x); return el('label',{className:'zc'},x,names[i].name)})));
+    row.append(el('div',{className:'row two'},el('label',{},'Tanggal',dateEl),el('label',{},'Link',linkEl)));
+    if(perSign) sync();
     return row;
   }));
 }
@@ -638,6 +645,16 @@ function openThreads(id){
   th={id,over:null};$('#thTitleOn').checked=true; $('#thTitle').textContent='Ringkasan Threads: '+(Store.get(id)?.name||'');
   $('#thTail').value=st.tail; $('#thMsg').textContent=''; renderThreads(); $('#thDialog').showModal();
 }
+// Centang "sudah diupload di Threads" per zodiak (tersimpan di status upload proyek)
+function upBox(sid){
+  const pr=Store.get(th.id); if(!pr) return '';
+  const cb=el('input',{type:'checkbox',checked:!!upsOf(pr).threads.signs[sid],title:'Tandai zodiak ini sudah diupload di Threads',onchange:()=>{
+    const p=Store.get(th.id); if(!p) return; const u=upsOf(p), t=u.threads;
+    if(cb.checked){t.signs[sid]=true;if(!t.date)t.date=today()}else delete t.signs[sid];
+    Store.update(th.id,{ups:u,uploaded:derivedUploaded(u)},false); renderThreads();
+  }});
+  return el('label',{className:'zc upz'},cb,'Sudah diupload');
+}
 function renderThreads(){
   const st=projectState(th.id); if(!st) return;
   const r=Threads.build(st,{overrides:th.over,title:$('#thTitleOn').checked});
@@ -648,12 +665,14 @@ function renderThreads(){
     ta.oninput=upd; upd();
     return el('div',{className:'post'},
       el('div',{className:'ph'},
+        p.id?upBox(p.id):'',
         el('span',{className:'tag '+(p.kind==='main'?'':'cont'),textContent:(p.kind==='main'?'Post utama':`Utas lanjutan ${i}`)+(p.label?' · '+p.label:'')}),cnt,
         el('button',{type:'button',textContent:'Salin',onclick:async e=>{if(await copy(ta.value)){e.target.textContent='Tersalin ✓';setTimeout(()=>e.target.textContent='Salin',1500)}}})),
       ta);
   }));
   $('#thInfo').textContent=r.single?'Hanya 1 post.':`${r.posts.length} post: post 1 adalah post utama, sisanya utas lanjutan (satu zodiak per post, teks utuh). Posting berurutan sebagai balasan. Zodiak yang lebih dari 500 karakter dipecah dengan penanda "Next ↓".`;
   $('#thReset').hidden=!th.over;
+  {const pr=Store.get(th.id); if(pr) $('#thProg').textContent=`Sudah diupload di Threads: ${upCount(upsOf(pr),'threads')} dari ${IDS.length} zodiak.`}
 }
 $('#thTitleOn').onchange=renderThreads;
 $('#thTail').onchange=e=>{

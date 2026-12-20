@@ -149,3 +149,4 @@ body[data-view=home] #paneMon,body[data-view=monitor] #paneHome{display:none}
 .mtable .pn{font-weight:600;max-width:260px}.linklike{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:13px;cursor:pointer;text-decoration:underline;text-decoration-color:#ccc}
 header nav.nav{flex-direction:row;background:none;padding:0;overflow:visible}
 .mbar input,.mbar select{width:auto;margin:0}.mbar input{flex:1}.mbar select{flex:none}
+.upz{font-size:12px;margin-right:auto}.upz input{width:auto;margin:0}
