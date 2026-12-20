@@ -17,7 +17,7 @@ window.SIGNS = [
 window.TT_SAMPLE = {
   aries: "Aries nunjukin perhatian lewat tindakan langsung, tiba-tiba datang bawain makanan pas pasangan bilang capek, tapi tetap nyolot.",
   taurus: "Taurus nunjukin perhatian dengan masakin makanan favorit pasangan dan ingat semua kebiasaan kecilnya tanpa pernah diumbar.",
-  gemini: "Gemini perhatiannya lewat chat nonstop, ngirim meme, kabar random, dan nanya udah makan belum tiap beberapa jam.",
+  gemini: "Gemini perhatiannya lewat chat nonstop, bales cepat, kasih kabar random, dan nanya lagi ngapain tiap beberapa jam.",
   cancer: "Cancer nunjukin perhatian dengan nyiapin makanan, nanya kabar terus, dan nggak tidur sebelum pasangan bilang udah sampai rumah.",
   leo: "Leo nunjukin perhatian lewat traktir makan, beliin hadiah, dan ngenalin pasangan ke semua orang dengan bangga.",
   virgo: "Virgo nunjukin perhatian dengan ngingetin minum obat, ngecek jadwal pasangan, dan ngasih kritik pedas biar hidupnya lebih rapi.",

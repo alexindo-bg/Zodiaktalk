@@ -2,7 +2,7 @@
 // Environment variable: GEMINI_API_KEY (wajib), GEMINI_MODEL (opsional). Hanya untuk pengguna yang sudah login.
 // format: "instagram" (paragraf), "tiktok" (1 kalimat menohok, divalidasi), "summary" (ringkasan untuk Threads)
 import { sessionUser } from '../lib/auth.js';
-import { problems, clean, tiktokPrompt, summaryPrompt, captionPrompt, captionProblems, captionFooter, hookOnly } from '../lib/tiktok.js';
+import { problems, clean, tiktokPrompt, summaryPrompt, captionPrompt, captionProblems, captionFooter, hookOnly, styleProblems, paragraphPrompt, wordCount } from '../lib/tiktok.js';
 
 const SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 
@@ -94,14 +94,18 @@ export default async function handler(req, res) {
     }
 
     const tone = String(body.tone || 'santai').slice(0, 200);
-    const words = Math.min(110, Math.max(30, Number(body.words) || 75));
-    const prompt = `Tulis konten karusel Instagram berbahasa Indonesia dengan tema: "${topic}".
-Buat satu paragraf untuk tiap zodiak berikut: ${signs.join(', ')}.
-Gaya bahasa: ${tone}.
-Panjang tiap paragraf sekitar ${words} kata.
-Awali dengan nama zodiaknya. Isi tiap zodiak harus berbeda dan sesuai karakter yang umum dikaitkan dengannya.
-Teks polos saja: tanpa judul, tanpa emoji, tanpa markdown.`;
-    return res.status(200).json({ items: await gemini(prompt, signs, key, model) });
+    const words = Math.min(300, Math.max(30, Number(body.words) || 75));
+    const bad = o => signs.filter(s => typeof o[s] !== 'string' || !o[s].trim() || styleProblems(o[s]).length || wordCount(o[s]) > 350);
+    const items = await gemini(paragraphPrompt(topic, signs, tone, words), signs, key, model);
+    for (let attempt = 0; attempt < 2; attempt++) { // tulis ulang hanya paragraf yang melanggar aturan
+      const again = bad(items);
+      if (!again.length || Date.now() - t0 > 30000) break;
+      const fb = again.map(s => `${s}: ${styleProblems(items[s]).join('; ') || 'terlalu panjang/kosong'}`).join('\n');
+      const redo = await gemini(paragraphPrompt(topic, again, tone, words, fb), again, key, model);
+      for (const s of again) if (typeof redo[s] === 'string' && styleProblems(redo[s]).length <= styleProblems(items[s]).length) items[s] = redo[s];
+    }
+    const warnings = bad(items).map(id => ({ id, problems: styleProblems(items[id]) })).filter(w => w.problems.length);
+    return res.status(200).json({ items, warnings });
   } catch (e) {
     return res.status(502).json({ error: e.upstream ? e.message : 'AI gagal menjawab dengan benar. Coba lagi.' });
   }
