@@ -463,7 +463,7 @@ function uploadChips(p){
   const u=upsOf(p), wrap=el('span',{className:'chips'});
   for(const [pl,label] of PLATS){
     const n=upCount(u,pl), cls=n===IDS.length?'done':n?'part':'none';
-    wrap.append(el('button',{type:'button',className:'chip '+cls,textContent:`${label} ${n===IDS.length?'✓':n?n+'/'+IDS.length:'–'}`,title:`${label}: ${n} dari ${IDS.length} zodiak sudah diupload`,onclick:()=>askUpload(p.id)}));
+    wrap.append(el('button',{type:'button',className:'chip '+cls,textContent:`${label} ${n===IDS.length?'✓'+(u[pl].date?' '+u[pl].date.slice(8,10)+'/'+u[pl].date.slice(5,7):''):n?n+'/'+IDS.length:'–'}`,title:`${label}: ${n} dari ${IDS.length} zodiak sudah diupload`,onclick:()=>askUpload(p.id)}));
   }
   return wrap;
 }
@@ -474,20 +474,20 @@ function askUpload(id){
 }
 let up=null;
 function renderUp(){
-  const {u,names}=up;
+  const {u}=up;
   $('#upPlats').replaceChildren(...PLATS.map(([pl,label])=>{
-    const s=u[pl], cnt=el('b'), upd=()=>{const n=upCount(u,pl);cnt.textContent=`${n}/${IDS.length}`;box.classList.toggle('full',n===IDS.length)};
-    const setAll=v=>{IDS.forEach(i=>{if(v)s.signs[i]=true;else delete s.signs[i]});if(v&&!s.date)s.date=today();renderUp()};
-    const chips=el('div',{className:'zchips'},...IDS.map(i=>{
-      const cb=el('input',{type:'checkbox',checked:!!s.signs[i],onchange:()=>{if(cb.checked){s.signs[i]=true;if(!s.date){s.date=today();dateEl.value=s.date}}else delete s.signs[i];upd()}});
-      return el('label',{className:'zc'},cb,names[i].name);
-    }));
+    const s=u[pl], n=upCount(u,pl), full=n===IDS.length;
+    const cb=el('input',{type:'checkbox',checked:full,onchange:()=>{
+      IDS.forEach(i=>{if(cb.checked)s.signs[i]=true;else delete s.signs[i]});
+      if(cb.checked&&!s.date){s.date=today();dateEl.value=s.date}
+      row.classList.toggle('full',cb.checked);
+    }});
     const dateEl=el('input',{type:'date',value:s.date,onchange:()=>s.date=dateEl.value});
     const linkEl=el('input',{type:'url',value:s.link,placeholder:'Link postingan (opsional)',oninput:()=>s.link=linkEl.value.trim()});
-    const box=el('fieldset',{className:'plat'},el('legend',{},label+' · ',cnt),
-      el('div',{className:'row'},el('button',{type:'button',textContent:'Tandai semua',onclick:()=>setAll(true)}),el('button',{type:'button',textContent:'Kosongkan',onclick:()=>setAll(false)})),
-      chips,el('div',{className:'row two'},el('label',{},'Tanggal',dateEl),el('label',{},'Link',linkEl)));
-    upd(); return box;
+    const row=el('div',{className:'plat'+(full?' full':'')},
+      el('label',{className:'opt platname'},cb,el('b',{textContent:label}),n&&!full?el('small',{textContent:` (sebagian: ${n}/${IDS.length} zodiak)`}):''),
+      el('div',{className:'row two'},el('label',{},'Tanggal',dateEl),el('label',{},'Link',linkEl)));
+    return row;
   }));
 }
 $('#upForm').onsubmit=e=>{
@@ -516,20 +516,55 @@ function card(p){
   const acts=el('div',{className:'acts'},btn('Buka',()=>open_(p.id),'primary'),btn('Unduh',()=>openDl(p.id)),btn('Caption',()=>openCaption(p.id)),btn(`Threads (${posts})`,()=>openThreads(p.id)),menu);
   return el('article',{className:'card'},preview,main,acts);
 }
+const isDone=(p,pl)=>upCount(upsOf(p),pl)===IDS.length;
 function dashboard(){
-  const all=Store.all().sort((a,b)=>b.updated-a.updated), done=all.filter(p=>p.uploaded).length;
-  $('#nAll').textContent=all.length; $('#nDraft').textContent=all.length-done; $('#nDone').textContent=done;
-  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));
+  if(document.body.dataset.view==='monitor') return monitorView();
+  const all=Store.all().sort((a,b)=>b.updated-a.updated);
   const last=all[0]; $('#resume').hidden=!last;
   if(last){$('#resume').textContent='Lanjutkan: '+last.name;$('#resume').onclick=()=>open_(last.id)}
   const q=$('#search').value.trim().toLowerCase();
-  const list=all.filter(p=>(filter==='all'||(filter==='done')===!!p.uploaded)&&(p.name+' '+(p.data?.title||'')).toLowerCase().includes(q));
+  const list=all.filter(p=>(p.name+' '+(p.data?.title||'')).toLowerCase().includes(q));
   $('#list').replaceChildren(...list.map(card));
   $('#empty').hidden=!!list.length;
   $('#empty').textContent=all.length?'Tidak ada proyek yang cocok.':'Belum ada proyek. Upload template Excel di atas, atau klik "Buat proyek baru".';
 }
+
+// ---- Menu Monitoring: status upload semua proyek dalam satu tabel ----
+let mf={pl:'all',st:'all'}; // pl: platform yang difilter, st: belum/sudah
+const fmtDay=v=>v?tanggal(v+'T00:00:00'):'';
+function monitorView(){
+  const all=Store.all().sort((a,b)=>b.updated-a.updated), q=$('#mSearch').value.trim().toLowerCase();
+  const total=all.length, full=all.filter(p=>PLATS.every(([pl])=>isDone(p,pl))).length;
+  const cards=[el('div',{className:'mon'},el('b',{textContent:total}),el('span',{textContent:'Semua proyek'}),el('small',{textContent:`${full} lengkap di 3 platform`}))];
+  for(const [pl,label] of PLATS){
+    const n=all.filter(p=>isDone(p,pl)).length, pct=total?Math.round(n/total*100):0, on=mf.pl===pl&&mf.st==='belum';
+    cards.push(el('button',{type:'button',className:'mon','aria-pressed':on,title:`Tampilkan yang belum diupload di ${label}`,onclick:()=>{mf=on?{pl:'all',st:'all'}:{pl,st:'belum'};monitorView()}},
+      el('b',{textContent:`${n}/${total}`}),el('span',{textContent:label}),el('i',{className:'bar'},el('i',{style:`width:${pct}%`})),
+      el('small',{textContent:total-n?`${total-n} belum diupload · klik untuk lihat`:'Semua sudah diupload'})));
+  }
+  $('#monitor').replaceChildren(...cards);
+  $('#mFilter').value=mf.pl==='all'?'all':mf.pl+':'+mf.st;
+  const rows=all.filter(p=>(mf.pl==='all'||(mf.st==='belum')===!isDone(p,mf.pl))&&(p.name+' '+(p.data?.title||'')).toLowerCase().includes(q));
+  const cell=(p,pl)=>{const r=upsOf(p)[pl], n=upCount(upsOf(p),pl), ok=n===IDS.length;
+    const td=el('td',{},el('button',{type:'button',className:'chip '+(ok?'done':n?'part':'none'),textContent:ok?'✓ Sudah':n?`Sebagian ${n}/${IDS.length}`:'Belum',onclick:()=>askUpload(p.id),title:'Ubah status'}));
+    if(ok&&r.date) td.append(el('small',{textContent:fmtDay(r.date)}));
+    if(/^https?:\/\//i.test(r.link)) td.append(el('a',{href:r.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat ↗'}));
+    return td};
+  $('#mRows').replaceChildren(...rows.map(p=>el('tr',{},
+    el('td',{className:'pn'},el('button',{type:'button',className:'linklike',textContent:p.name,onclick:()=>open_(p.id)})),
+    el('td',{textContent:fmtName(clean(p.data).format)}),...PLATS.map(([pl])=>cell(p,pl)),el('td',{textContent:tanggal(p.updated)}))));
+  $('#mEmpty').hidden=!!rows.length; $('#mEmpty').textContent=total?'Tidak ada proyek yang cocok dengan filter.':'Belum ada proyek.';
+}
+$('#mSearch').oninput=monitorView;
+$('#mFilter').onchange=e=>{const v=e.target.value;mf=v==='all'?{pl:'all',st:'all'}:{pl:v.split(':')[0],st:v.split(':')[1]};monitorView()};
+$('#mCsv').onclick=()=>{
+  const q=v=>`"${String(v).replace(/"/g,'""')}"`, head=['Proyek','Format',...PLATS.flatMap(([,l])=>[l,l+' tanggal',l+' link']),'Diubah'];
+  const lines=[head.map(q).join(',')];
+  for(const p of Store.all().sort((a,b)=>b.updated-a.updated)){const u=upsOf(p);
+    lines.push([p.name,fmtName(clean(p.data).format),...PLATS.flatMap(([pl])=>[isDone(p,pl)?'Sudah':'Belum',u[pl].date,u[pl].link]),new Date(p.updated).toISOString().slice(0,10)].map(q).join(','));}
+  download(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),`monitoring-zodiaktalk-${today()}.csv`);
+};
 $('#search').oninput=dashboard;
-document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;dashboard()});
 
 $('#new').onclick=()=>{$('#newForm').reset();$('#newDialog').showModal()};
 $('#newForm').onsubmit=e=>{
@@ -731,7 +766,7 @@ $('#restore').onchange=async ev=>{
 function editorHeader(){
   const p=Store.get(current); if(!p) return;
   $('#projName').value=p.name;
-  const u=upsOf(p); $('#upBtn').textContent='Upload: '+PLATS.map(([pl,l])=>`${l==='Instagram'?'IG':l==='TikTok'?'TT':'Th'} ${upCount(u,pl)}/${IDS.length}`).join(' · ');
+  const u=upsOf(p); $('#upBtn').textContent='Upload: '+PLATS.map(([pl,l])=>`${l==='Instagram'?'IG':l==='TikTok'?'TT':'Th'} ${upCount(u,pl)===IDS.length?'✓':'–'}`).join(' · ');
   $('#upBtn').classList.toggle('done',!!p.uploaded);
 }
 $('#upBtn').onclick=()=>{closeInline();askUpload(current)};
@@ -743,7 +778,9 @@ function route(){
   const id=location.hash.match(/^#\/p\/([\w-]+)$/)?.[1], p=id&&Store.get(id);
   if(id&&!p){location.hash='#/';return}
   current=null; backup=null; $('#undo').disabled=true; status('');
-  document.body.dataset.view=p?'editor':'home';
+  const mon=!p&&location.hash==='#/monitor';
+  document.body.dataset.view=p?'editor':mon?'monitor':'home';
+  document.querySelectorAll('.nav a').forEach(a=>a.setAttribute('aria-current',String((a.getAttribute('href')==='#/monitor')===mon)));
   if(p){
     state=clean(p.data); saved=JSON.stringify(state); current=id;
     $('#aiTopic').value=''; $('#aiFormat').value='both'; aiUi(); applyFormat(); editorHeader(); go(0); render(true);

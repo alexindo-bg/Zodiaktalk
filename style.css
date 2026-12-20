@@ -40,7 +40,7 @@ input[type=color]{height:38px;padding:3px}
 }
 
 [hidden]{display:none!important}
-body:not([data-view=home]) #home,body:not([data-view=editor]) #editor{display:none}
+body:not([data-view=home]):not([data-view=monitor]) #home,body:not([data-view=editor]) #editor{display:none}
 a.btn{text-decoration:none}
 #projName{width:240px;max-width:48vw;margin:0}
 #upBtn.done{background:#1c8c43;border-color:#1c8c43;color:#fff}
@@ -127,3 +127,25 @@ dialog.narrow{width:min(360px,calc(100vw - 32px))}
 .row.two{display:grid;grid-template-columns:140px 1fr;gap:10px}
 .plat .row button{font-size:12px;padding:4px 12px}
 @media(max-width:560px){.row.two{grid-template-columns:1fr}}
+
+.monitor{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 12px}
+.mon{border-radius:14px;border:2px solid transparent;padding:12px 14px;text-align:left;background:#fff;display:flex;flex-direction:column;gap:4px}
+.mon[aria-pressed=true]{border-color:#ff4d8d}
+.mon b{font-size:24px;line-height:1.1}.mon span{font-size:13px}.mon small{font-size:11px;color:#777}
+.bar{display:block;height:6px;border-radius:9px;background:#eee;overflow:hidden}.bar i{display:block;height:100%;background:#2e9e5b}
+.platname{align-items:center}.platname b{font-size:15px}
+@media(max-width:720px){.monitor{grid-template-columns:repeat(2,1fr)}}
+
+body[data-view=home] #paneMon,body[data-view=monitor] #paneHome{display:none}
+.nav{display:flex;gap:4px;margin-left:16px;flex:1}
+.nav a{color:#fff;text-decoration:none;font-size:14px;padding:6px 14px;border-radius:99px;opacity:.7}
+.nav a[aria-current=true]{background:#fff3;opacity:1}
+.mbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.mbar input{flex:1;min-width:180px}.mbar select{min-width:220px}
+.tablewrap{overflow-x:auto;background:#fff;border-radius:14px;border:1px solid #e7e7e7}
+.mtable{width:100%;border-collapse:collapse;font-size:13px}
+.mtable th{text-align:left;padding:10px 14px;background:#fafafa;border-bottom:1px solid #eee;font-weight:600;white-space:nowrap}
+.mtable td{padding:10px 14px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.mtable td small{display:block;color:#777;font-size:11px;margin-top:3px}.mtable td a{font-size:11px;color:#c2185b}
+.mtable .pn{font-weight:600;max-width:260px}.linklike{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:13px;cursor:pointer;text-decoration:underline;text-decoration-color:#ccc}
+header nav.nav{flex-direction:row;background:none;padding:0;overflow:visible}
+.mbar input,.mbar select{width:auto;margin:0}.mbar input{flex:1}.mbar select{flex:none}

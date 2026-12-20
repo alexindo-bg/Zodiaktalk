@@ -11,9 +11,10 @@
 <section id="home">
   <header>
     <strong>ZODIAKTALK ✦ Dashboard</strong>
+    <nav class="nav"><a href="#/" aria-current="true">Proyek</a><a href="#/monitor">Monitoring</a></nav>
     <div class="actions"><a class="btn adminlink" href="/admin.html" hidden>Admin</a><span class="who"></span><button class="logout" type="button">Keluar</button><button id="backup">Cadangkan semua</button><label class="btn">Pulihkan cadangan<input id="restore" type="file" accept=".json" hidden></label></div>
   </header>
-  <div class="dash">
+  <div class="dash" id="paneHome">
     <div class="hero">
       <div><h1>Proyek kamu</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
       <div class="actions"><button id="new" class="primary">+ Buat proyek baru</button><button id="resume" hidden></button></div>
@@ -24,15 +25,19 @@
       <label class="btn primary">Pilih file<input id="bulk" type="file" accept=".xlsx,.csv" multiple hidden></label>
     </div>
     <div id="importResult" class="result" hidden></div>
-    <div class="stats">
-      <button data-filter="all"><b id="nAll">0</b>Semua proyek</button>
-      <button data-filter="draft"><b id="nDraft">0</b>Belum diupload</button>
-      <button data-filter="done"><b id="nDone">0</b>Sudah diupload</button>
-    </div>
     <input id="search" type="search" placeholder="Cari nama atau judul proyek" aria-label="Cari proyek">
     <div id="list"></div>
     <p id="empty" hidden></p>
     <p class="note">Proyek tersimpan di browser dan perangkat ini saja. Cadangkan secara berkala.</p>
+  </div>
+  <div class="dash" id="paneMon">
+    <div class="hero"><div><h1>Monitoring upload</h1><p>Pantau status upload Instagram, TikTok, dan Threads untuk semua proyek.</p></div>
+      <div class="actions"><button id="mCsv" type="button">Unduh laporan (CSV)</button></div></div>
+    <div id="monitor" class="monitor" aria-label="Ringkasan upload"></div>
+    <div class="mbar"><input id="mSearch" type="search" placeholder="Cari proyek" aria-label="Cari proyek">
+      <select id="mFilter" aria-label="Filter"><option value="all">Semua proyek</option><option value="instagram:belum">Belum diupload di Instagram</option><option value="tiktok:belum">Belum diupload di TikTok</option><option value="threads:belum">Belum diupload di Threads</option><option value="instagram:sudah">Sudah diupload di Instagram</option><option value="tiktok:sudah">Sudah diupload di TikTok</option><option value="threads:sudah">Sudah diupload di Threads</option></select></div>
+    <div class="tablewrap"><table class="mtable"><thead><tr><th>Proyek</th><th>Format</th><th>Instagram</th><th>TikTok</th><th>Threads</th><th>Diubah</th></tr></thead><tbody id="mRows"></tbody></table></div>
+    <p id="mEmpty" hidden></p>
   </div>
 </section>
 
@@ -79,11 +84,11 @@
   <div id="thPosts"></div>
   <p class="note">Edit di kotak ini tidak disimpan ke proyek. Salin dulu sebelum menutup.</p>
 </dialog>
-<dialog id="upDialog" class="wide">
+<dialog id="upDialog" class="narrow" style="width:min(460px,calc(100vw - 32px))">
   <form id="upForm">
     <h2>Status upload</h2>
     <p class="note" id="upName"></p>
-    <p class="note">Centang zodiak yang sudah diupload di tiap platform. Platform dianggap selesai jika semua 12 zodiak tercentang.</p>
+    <p class="note">Centang platform yang sudah diupload untuk proyek ini.</p>
     <div id="upPlats"></div>
     <div class="row"><button class="primary">Simpan</button><button type="button" data-close>Batal</button></div>
   </form>
