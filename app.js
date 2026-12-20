@@ -447,32 +447,69 @@ function coverThumb(data){
   const st=clean(data), [w,h]=dimsOf(st), t=el('canvas',{width:324,height:Math.round(324*h/w)}), c=t.getContext('2d');
   c.setTransform(.3,0,0,.3,0,0); draw(c,0,st); return t;
 }
-function uploadBadge(p){return el('span',{className:'badge '+(p.uploaded?'done':'draft'),textContent:p.uploaded?'✓ Sudah diupload · '+tanggal(p.uploaded):'● Belum diupload'})}
+const PLATS=[['instagram','Instagram'],['tiktok','TikTok'],['threads','Threads']];
+const isDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+// Status upload per platform dan per zodiak: ups[platform] = {date, link, signs:{id:true}}
+function upsOf(p){
+  const u={};
+  for(const [pl] of PLATS){const r=p.ups?.[pl];
+    u[pl]={date:isDay(r?.date)?r.date:'',link:typeof r?.link==='string'?r.link:'',signs:Object.fromEntries(IDS.filter(i=>r?.signs?.[i]===true).map(i=>[i,true]))};}
+  if(!p.ups&&p.uploaded) u.instagram={date:p.uploaded,link:p.link||'',signs:Object.fromEntries(IDS.map(i=>[i,true]))}; // data lama = Instagram sudah diupload
+  return u;
+}
+const upCount=(u,pl)=>IDS.filter(i=>u[pl].signs[i]).length;
+const derivedUploaded=u=>PLATS.map(([pl])=>upCount(u,pl)===IDS.length?(u[pl].date||today()):null).filter(Boolean).sort().pop()||null;
+function uploadChips(p){
+  const u=upsOf(p), wrap=el('span',{className:'chips'});
+  for(const [pl,label] of PLATS){
+    const n=upCount(u,pl), cls=n===IDS.length?'done':n?'part':'none';
+    wrap.append(el('button',{type:'button',className:'chip '+cls,textContent:`${label} ${n===IDS.length?'✓':n?n+'/'+IDS.length:'–'}`,title:`${label}: ${n} dari ${IDS.length} zodiak sudah diupload`,onclick:()=>askUpload(p.id)}));
+  }
+  return wrap;
+}
 
 function askUpload(id){
   const p=Store.get(id); if(!p) return;
-  $('#upName').textContent=p.name; $('#upDate').value=p.uploaded||today(); $('#upLink').value=p.link;
-  $('#upUndo').hidden=!p.uploaded; $('#upDialog').dataset.id=id; $('#upDialog').showModal();
+  up={id,u:upsOf(p),names:clean(p.data).signs}; $('#upName').textContent=p.name; renderUp(); $('#upDialog').showModal();
 }
-function refresh(){current?editorHeader():dashboard()}
-function saveUpload(patch){
-  if(!Store.update($('#upDialog').dataset.id,patch,false)) alert('Status gagal disimpan di browser ini.');
+let up=null;
+function renderUp(){
+  const {u,names}=up;
+  $('#upPlats').replaceChildren(...PLATS.map(([pl,label])=>{
+    const s=u[pl], cnt=el('b'), upd=()=>{const n=upCount(u,pl);cnt.textContent=`${n}/${IDS.length}`;box.classList.toggle('full',n===IDS.length)};
+    const setAll=v=>{IDS.forEach(i=>{if(v)s.signs[i]=true;else delete s.signs[i]});if(v&&!s.date)s.date=today();renderUp()};
+    const chips=el('div',{className:'zchips'},...IDS.map(i=>{
+      const cb=el('input',{type:'checkbox',checked:!!s.signs[i],onchange:()=>{if(cb.checked){s.signs[i]=true;if(!s.date){s.date=today();dateEl.value=s.date}}else delete s.signs[i];upd()}});
+      return el('label',{className:'zc'},cb,names[i].name);
+    }));
+    const dateEl=el('input',{type:'date',value:s.date,onchange:()=>s.date=dateEl.value});
+    const linkEl=el('input',{type:'url',value:s.link,placeholder:'Link postingan (opsional)',oninput:()=>s.link=linkEl.value.trim()});
+    const box=el('fieldset',{className:'plat'},el('legend',{},label+' · ',cnt),
+      el('div',{className:'row'},el('button',{type:'button',textContent:'Tandai semua',onclick:()=>setAll(true)}),el('button',{type:'button',textContent:'Kosongkan',onclick:()=>setAll(false)})),
+      chips,el('div',{className:'row two'},el('label',{},'Tanggal',dateEl),el('label',{},'Link',linkEl)));
+    upd(); return box;
+  }));
+}
+$('#upForm').onsubmit=e=>{
+  e.preventDefault(); const {id,u}=up;
+  for(const [pl] of PLATS){const s=u[pl]; if(upCount(u,pl)&&!s.date) s.date=today(); if(!/^https?:\/\//i.test(s.link)) s.link=''}
+  const link=PLATS.map(([pl])=>u[pl].link).find(Boolean)||'';
+  if(!Store.update(id,{ups:u,uploaded:derivedUploaded(u),link},false)) alert('Status gagal disimpan di browser ini.');
   $('#upDialog').close(); refresh();
-}
-$('#upForm').onsubmit=e=>{e.preventDefault();saveUpload({uploaded:$('#upDate').value||today(),link:$('#upLink').value.trim()})};
-$('#upUndo').onclick=()=>saveUpload({uploaded:null,link:''});
+};
+function refresh(){current?editorHeader():dashboard()}
+function uploadBadge(p){return uploadChips(p)}
 
 function card(p){
   const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,onclick:fn,className:cls});
   const st=clean(p.data), posts=Threads.build(st).posts.length;
   const preview=btn('',()=>open_(p.id),'thumb'); preview.setAttribute('aria-label','Buka '+p.name); preview.append(coverThumb(p.data));
-  const badge=uploadBadge(p); badge.onclick=()=>askUpload(p.id); badge.title=p.uploaded?'Ubah status upload':'Tandai sudah diupload';
-  const meta=el('div',{className:'meta'},badge,el('span',{className:'tag',textContent:fmtName(st.format)}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
-  if(/^https?:\/\//i.test(p.link)) meta.append(el('a',{href:p.link,target:'_blank',rel:'noopener noreferrer',textContent:'Lihat postingan ↗'}));
+  const meta=el('div',{className:'meta'},uploadChips(p),el('span',{className:'tag',textContent:fmtName(st.format)}),el('small',{textContent:'Diubah '+tanggal(p.updated)}));
+  for(const [pl,label] of PLATS){const l=upsOf(p)[pl].link; if(/^https?:\/\//i.test(l)) meta.append(el('a',{href:l,target:'_blank',rel:'noopener noreferrer',textContent:label+' ↗'}))}
   const main=el('div',{className:'main'},el('h3',{textContent:p.name}),meta);
   const menu=el('details',{className:'more'},el('summary',{textContent:'⋯',title:'Lainnya','aria-label':'Aksi lainnya'}),
     el('div',{className:'menu'},
-      btn(p.uploaded?'Ubah status upload':'Tandai sudah diupload',()=>askUpload(p.id)),
+      btn('Status upload',()=>askUpload(p.id)),
       btn('Ganti nama',()=>{const n=prompt('Nama proyek',p.name)?.trim();if(n){Store.update(p.id,{name:n.slice(0,80)});dashboard()}}),
       btn('Duplikat',()=>{if(!Store.add((p.name+' (salinan)').slice(0,80),p.data))alert('Gagal menyimpan salinan.');dashboard()}),
       btn('Hapus',()=>{if(confirm(`Hapus proyek "${p.name}"? Tindakan ini tidak bisa dibatalkan.`)){Store.remove(p.id);dashboard()}},'danger')));
@@ -685,7 +722,7 @@ $('#restore').onchange=async ev=>{
     const d=JSON.parse(await f.text());
     const items=Array.isArray(d.projects)?d.projects:d.signs?[{name:f.name.replace(/\.json$/i,''),data:d}]:[];
     let n=0;
-    for(const p of items) if(p?.data?.signs&&Store.add(String(p.name||'Proyek').slice(0,80),clean(p.data),{uploaded:p.uploaded,link:p.link})) n++;
+    for(const p of items) if(p?.data?.signs&&Store.add(String(p.name||'Proyek').slice(0,80),clean(p.data),{uploaded:p.uploaded,link:p.link,ups:p.ups})) n++;
     alert(n?`${n} proyek ditambahkan.`:'Tidak ada proyek yang bisa dipulihkan.');
   }catch{alert('File cadangan tidak valid.')}
   ev.target.value=''; dashboard();
@@ -694,7 +731,7 @@ $('#restore').onchange=async ev=>{
 function editorHeader(){
   const p=Store.get(current); if(!p) return;
   $('#projName').value=p.name;
-  $('#upBtn').textContent=p.uploaded?'✓ Sudah diupload':'Tandai sudah diupload';
+  const u=upsOf(p); $('#upBtn').textContent='Upload: '+PLATS.map(([pl,l])=>`${l==='Instagram'?'IG':l==='TikTok'?'TT':'Th'} ${upCount(u,pl)}/${IDS.length}`).join(' · ');
   $('#upBtn').classList.toggle('done',!!p.uploaded);
 }
 $('#upBtn').onclick=()=>{closeInline();askUpload(current)};

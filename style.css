@@ -116,3 +116,14 @@ dialog.narrow{width:min(360px,calc(100vw - 32px))}
 .more .menu button:hover{background:#f3f3f3}
 @media(max-width:720px){.card{flex-wrap:wrap}.card .main{flex-basis:calc(100% - 70px)}.card .acts{width:100%;flex-wrap:wrap}}
 .card{overflow:visible}
+
+.chips{display:inline-flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:3px 10px;border-radius:99px;border:0;cursor:pointer}
+.chip.done{background:#d8f5df;color:#10662d}.chip.part{background:#fff0c9;color:#7a5200}.chip.none{background:#eee;color:#666}
+.plat{border:1px solid #ddd;border-radius:12px;margin:0 0 12px;padding:10px 12px}.plat.full{border-color:#8fd3a3;background:#f6fcf8}
+.plat legend{font-weight:600;font-size:14px;padding:0 6px}
+.zchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px 10px;margin:10px 0}
+.zc{display:flex;gap:6px;align-items:center;font-size:13px;color:#222}.zc input{width:auto;margin:0}
+.row.two{display:grid;grid-template-columns:140px 1fr;gap:10px}
+.plat .row button{font-size:12px;padding:4px 12px}
+@media(max-width:560px){.row.two{grid-template-columns:1fr}}

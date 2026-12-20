@@ -24,7 +24,7 @@ window.Store=(function(){
   function add(name,data,extra={}){
     const now=Date.now();
     const p={id:now.toString(36)+Math.random().toString(36).slice(2,8),name,created:now,updated:now,
-      uploaded:day(extra.uploaded),link:typeof extra.link==='string'?extra.link:'',data:JSON.parse(JSON.stringify(data))};
+      uploaded:day(extra.uploaded),link:typeof extra.link==='string'?extra.link:'',ups:extra.ups&&typeof extra.ups==='object'?extra.ups:undefined,data:JSON.parse(JSON.stringify(data))};
     return write([...all(),p])?p:null;
   }
   function update(id,patch,touch=true){

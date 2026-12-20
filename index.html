@@ -79,13 +79,13 @@
   <div id="thPosts"></div>
   <p class="note">Edit di kotak ini tidak disimpan ke proyek. Salin dulu sebelum menutup.</p>
 </dialog>
-<dialog id="upDialog">
+<dialog id="upDialog" class="wide">
   <form id="upForm">
     <h2>Status upload</h2>
     <p class="note" id="upName"></p>
-    <label>Tanggal diupload<input id="upDate" type="date" required></label>
-    <label>Link postingan (opsional)<input id="upLink" type="url" placeholder="https://www.instagram.com/p/..."></label>
-    <div class="row"><button class="primary">Simpan: sudah diupload</button><button type="button" id="upUndo">Jadikan belum diupload</button><button type="button" data-close>Batal</button></div>
+    <p class="note">Centang zodiak yang sudah diupload di tiap platform. Platform dianggap selesai jika semua 12 zodiak tercentang.</p>
+    <div id="upPlats"></div>
+    <div class="row"><button class="primary">Simpan</button><button type="button" data-close>Batal</button></div>
   </form>
 </dialog>
 
