@@ -1,5 +1,25 @@
 (function(){
 const $=s=>document.querySelector(s);
+// ---- Batas kuota AI: bila Gemini menolak karena kuota, tombol AI dikunci sementara dengan hitung mundur ----
+const AI_BTNS=['#aiAll','#aiOne','#capAI','#ttGo','#thAI'];
+let aiUntil=0, aiTimer=null;
+function aiLock(){
+  const left=Math.ceil((aiUntil-Date.now())/1000);
+  AI_BTNS.forEach(sel=>{const b=document.querySelector(sel); if(!b) return;
+    if(b.dataset.label===undefined) b.dataset.label=b.textContent;
+    if(left>0){b.disabled=true;b.textContent=`Tunggu ${left} dtk`}
+    else{b.textContent=b.dataset.label;delete b.dataset.label;b.disabled=false}});
+  if(left<=0){clearInterval(aiTimer);aiTimer=null}
+}
+function aiCooldown(sec){aiUntil=Date.now()+sec*1000; if(!aiTimer) aiTimer=setInterval(aiLock,500); setTimeout(aiLock,0)}
+const _fetch=window.fetch.bind(window);
+window.fetch=async(...a)=>{
+  const r=await _fetch(...a);
+  if(r.status===429&&String(a[0]).includes('/api/generate')){
+    r.clone().json().then(d=>{if(d?.quota&&!d.daily) aiCooldown(d.retryAfter||60)}).catch(()=>{});
+  }
+  return r;
+};
 const KEY='zodiaktalk-v1';
 const IDS=SIGNS.map(s=>s[0]);
 const DIMS={instagram:[1080,1350],tiktok:[1080,1080]};
