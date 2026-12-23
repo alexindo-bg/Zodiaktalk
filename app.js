@@ -545,7 +545,13 @@ function card(p){
 }
 const isDone=(p,pl)=>upCount(upsOf(p),pl)===IDS.length;
 function dashboard(){
-  if(document.body.dataset.view==='monitor') return monitorView();
+  const v=document.body.dataset.view;
+  $('#cntProj').textContent=Store.all().length;
+  if(v==='monitor') return monitorView();
+  if(v==='overview') return overviewView();
+  if(v==='projects') return projectsView();
+}
+function projectsView(){
   const all=Store.all().sort((a,b)=>b.updated-a.updated);
   const last=all[0]; $('#resume').hidden=!last;
   if(last){$('#resume').textContent='Lanjutkan: '+last.name;$('#resume').onclick=()=>open_(last.id)}
@@ -555,6 +561,67 @@ function dashboard(){
   $('#empty').hidden=!!list.length;
   $('#empty').textContent=all.length?'Tidak ada proyek yang cocok.':'Belum ada proyek. Upload template Excel di atas, atau klik "Buat proyek baru".';
 }
+
+// ---- Ringkasan: yang perlu dikerjakan + performa upload ----
+let ov={pl:'all',range:30};
+const DAY=864e5, PCOL={instagram:'#15231d',tiktok:'#d9a53a',threads:'#4fb3a6'};
+const svgEl=(t,a={},...k)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const [x,y] of Object.entries(a))e.setAttribute(x,y);e.append(...k);return e};
+function uploadEvents(pl){
+  const ev=[];
+  for(const p of Store.all()){const u=upsOf(p);
+    for(const [k] of PLATS){ if(pl!=='all'&&pl!==k) continue;
+      if(upCount(u,k)===IDS.length&&u[k].date) ev.push({t:new Date(u[k].date+'T12:00:00').getTime(),pl:k}); }}
+  return ev;
+}
+function overviewView(){
+  $('#hello').textContent='Halo, '+(me||'');
+  document.querySelectorAll('#ovPl button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===ov.pl);b.onclick=()=>{ov.pl=b.dataset.v;overviewView()}});
+  document.querySelectorAll('#ovRange button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.v===ov.range);b.onclick=()=>{ov.range=+b.dataset.v;overviewView()}});
+  const all=Store.all().sort((a,b)=>b.updated-a.updated), plLabel=ov.pl==='all'?'semua platform':PLATS.find(x=>x[0]===ov.pl)[1];
+  // Yang perlu dikerjakan
+  const tasks=[];
+  for(const p of all){
+    const st=clean(p.data), empty=IDS.filter(id=>!st.signs[id].text.trim()).length;
+    const miss=PLATS.filter(([k])=>(ov.pl==='all'||ov.pl===k)&&!isDone(p,k));
+    if(empty) tasks.push({p,sub:`Teks zodiak belum lengkap (${empty} dari ${IDS.length} kosong)`,tag:'Isi teks',go:()=>open_(p.id)});
+    else if(miss.length) tasks.push({p,sub:'Belum diupload di '+miss.map(x=>x[1]).join(', '),tag:miss.length+' platform',go:()=>askUpload(p.id)});
+  }
+  $('#todo').replaceChildren(...(tasks.length?tasks.slice(0,6).map(t=>{
+    const b=el('button',{type:'button',className:'trow',onclick:t.go},
+      el('span',{className:'ticon'},svgIcon('file')),el('span',{className:'tmain'},el('b',{textContent:t.p.name}),el('small',{textContent:t.sub})),
+      el('span',{className:'pill',textContent:t.tag}),svgIcon('chev'));
+    return b;
+  }):[el('p',{className:'muted pad',textContent:all.length?'Semua beres. Tidak ada yang perlu dikerjakan.':'Belum ada proyek. Klik Tambah untuk mulai, atau impor template Excel.'})]));
+  // Performa
+  const R=ov.range, now=new Date(); const end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime(), start=end-R*DAY;
+  const ev=uploadEvents(ov.pl), cur=ev.filter(e=>e.t>=start&&e.t<end), prev=ev.filter(e=>e.t>=start-R*DAY&&e.t<start);
+  const label={7:'7 hari',30:'30 hari',90:'3 bulan',365:'1 tahun'}[R];
+  $('#perfT').textContent=`Performa ${label} terakhir`;
+  $('#perfD').textContent=`Dihitung dari upload yang sudah ditandai pada ${plLabel}, dibandingkan dengan ${label} sebelumnya. Total proyek sekarang ${all.length}.`;
+  const diff=cur.length-prev.length;
+  const full=all.filter(p=>PLATS.every(([k])=>isDone(p,k))).length;
+  const pending=ov.pl==='all'?all.reduce((n,p)=>n+PLATS.filter(([k])=>!isDone(p,k)).length,0):all.filter(p=>!isDone(p,ov.pl)).length;
+  const emptyP=all.filter(p=>{const st=clean(p.data);return IDS.some(id=>!st.signs[id].text.trim())}).length;
+  const tile=(cls,t,v,sub,chip)=>el('div',{className:'tile '+cls},el('span',{textContent:t}),el('b',{textContent:v}),chip||'',el('small',{textContent:sub}));
+  $('#tiles').replaceChildren(
+    tile('hl','Upload',cur.length,`sebelumnya ${prev.length}`,el('i',{className:'delta '+(diff<0?'down':''),textContent:diff===0?'sama':(diff>0?'naik ':'turun ')+Math.abs(diff)})),
+    tile('','Proyek lengkap',`${full}/${all.length}`,'sudah di 3 platform'),
+    tile('','Menunggu upload',pending,ov.pl==='all'?'slot platform belum terisi':'proyek belum diupload'),
+    tile('','Teks belum lengkap',emptyP,'proyek perlu diisi'));
+  // Grafik batang bertumpuk
+  const n=R===7?7:R===30?30:R===90?13:12, size=R/n, bk=Array.from({length:n},()=>({instagram:0,tiktok:0,threads:0,sum:0}));
+  for(const e of cur){const i=Math.min(n-1,Math.floor((e.t-start)/(size*DAY)));bk[i][e.pl]++;bk[i].sum++}
+  const max=Math.max(4,...bk.map(b=>b.sum)), top=Math.ceil(max/4)*4, W=1000,H=250,L=34,B=24,T=10,cw=(W-L-6)/n, ch=H-B-T;
+  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Grafik upload menurut tanggal'});
+  for(let g=0;g<=4;g++){const y=T+ch-ch*g/4;svg.append(svgEl('line',{x1:L,x2:W,y1:y,y2:y,stroke:'#e4e0d4','stroke-width':1}),svgEl('text',{x:L-6,y:y+4,'text-anchor':'end','font-size':10,fill:'#7b867f'},String(top*g/4)))}
+  bk.forEach((b,i)=>{let y=T+ch; const x=L+i*cw+cw*.18, w=cw*.64;
+    for(const [k] of PLATS){const hgt=ch*b[k]/top; if(!hgt) continue; y-=hgt; svg.append(svgEl('rect',{x,y,width:w,height:hgt,fill:PCOL[k],rx:2},svgEl('title',{},`${PLATS.find(q=>q[0]===k)[1]}: ${b[k]}`)))}
+    const d=new Date(start+i*size*DAY); if(i===0||i===n-1||i===Math.floor(n/2)) svg.append(svgEl('text',{x:x+w/2,y:H-6,'text-anchor':'middle','font-size':10,fill:'#7b867f'},`${d.getDate()}/${d.getMonth()+1}`));});
+  $('#chart').replaceChildren(svg);
+  $('#legend').replaceChildren(...PLATS.filter(([k])=>ov.pl==='all'||ov.pl===k).map(([k,l])=>el('span',{},el('i',{style:`background:${PCOL[k]}`}),l)));
+  if(!cur.length) $('#chart').append(el('p',{className:'muted center',textContent:'Belum ada upload yang ditandai pada rentang ini. Tandai di menu Monitoring.'}));
+}
+const svgIcon=n=>{const s=svgEl('svg',{class:'ic'});s.append(svgEl('use',{href:'#i-'+n}));return s};
 
 // ---- Menu Monitoring: status upload semua proyek dalam satu tabel ----
 let mf={pl:'all',st:'all'}; // pl: platform yang difilter, st: belum/sudah
@@ -593,7 +660,8 @@ $('#mCsv').onclick=()=>{
 };
 $('#search').oninput=dashboard;
 
-$('#new').onclick=()=>{$('#newForm').reset();$('#newDialog').showModal()};
+document.querySelectorAll('.newBtn').forEach(b=>b.onclick=()=>{$('#newForm').reset();$('#newDialog').showModal()});
+document.querySelectorAll('.bkProxy').forEach(b=>b.onclick=()=>$('#'+b.dataset.t).click());
 $('#newForm').onsubmit=e=>{
   e.preventDefault();
   const name=$('#newName').value.trim(); if(!name) return $('#newName').focus();
@@ -854,11 +922,12 @@ function route(){
   closeInline();
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   const id=location.hash.match(/^#\/p\/([\w-]+)$/)?.[1], p=id&&Store.get(id);
-  if(id&&!p){location.hash='#/';return}
+  if(id&&!p){location.hash='#/projects';return}
   current=null; backup=null; $('#undo').disabled=true; status('');
-  const mon=!p&&location.hash==='#/monitor';
-  document.body.dataset.view=p?'editor':mon?'monitor':'home';
-  document.querySelectorAll('.nav a').forEach(a=>a.setAttribute('aria-current',String((a.getAttribute('href')==='#/monitor')===mon)));
+  const hv={'#/projects':'projects','#/monitor':'monitor','#/import':'import'}[location.hash]||'overview', view=p?'editor':hv;
+  document.body.dataset.view=view;
+  document.querySelectorAll('.menu a,.tabbar a').forEach(a=>a.setAttribute('aria-current',String(a.getAttribute('href')===(view==='overview'?'#/':'#/'+view))));
+  window.scrollTo(0,0);
   if(p){
     state=clean(p.data); saved=JSON.stringify(state); current=id;
     $('#aiTopic').value=''; $('#aiFormat').value='both'; aiUi(); applyFormat(); editorHeader(); go(0); render(true);
@@ -879,7 +948,14 @@ const names=['logo-cover','script','logo-footer','closing','tt-logo-cover','tt-s
   let sess; try{sess=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}
   if(!sess) return;
   me=sess.user; document.querySelectorAll('.adminlink').forEach(a=>a.hidden=!sess.admin);
-  Store.use(me); document.querySelectorAll('.who').forEach(s=>s.textContent=me);
+  Store.use(me);
+  Store.onChange(st=>{
+    if(st==='changed'){ if(!current) dashboard(); return }
+    const t={saved:'Tersimpan otomatis di server',saving:'Menyimpan…',offline:'Belum tersinkron, akan dicoba lagi',local:'Hanya di browser ini'}[st];
+    document.querySelectorAll('.sync').forEach(e=>{(e.querySelector('span')||e).textContent=t;e.dataset.s=st});
+  });
+  await Promise.race([Store.sync(),new Promise(r=>setTimeout(r,4000))]); // tarik data dari server sebelum menampilkan daftar
+  document.querySelectorAll('.who').forEach(s=>s.textContent=me); document.querySelectorAll('.avatar').forEach(s=>s.textContent=String(me).slice(0,2).toUpperCase());
   try{await Promise.all(names.map(load))}catch(e){alert(e.message);return}
   const fonts=['800 40px "League Spartan"','800 40px Outfit','600 40px Outfit','400 36px Poppins','300 23px Poppins','italic 300 23px Poppins'];
   const loading=Promise.allSettled(fonts.map(f=>document.fonts.load(f)));

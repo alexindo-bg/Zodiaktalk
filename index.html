@@ -8,29 +8,64 @@
 </head>
 <body data-view="loading">
 <p id="boot" role="status">Memuat…</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></symbol>
+</defs></svg>
 <section id="home">
-  <header>
-    <strong>ZODIAKTALK ✦ Dashboard</strong>
-    <nav class="nav"><a href="#/" aria-current="true">Proyek</a><a href="#/monitor">Monitoring</a></nav>
-    <div class="actions"><a class="btn adminlink" href="/admin.html" hidden>Admin</a><span class="who"></span><button class="logout" type="button">Keluar</button><button id="backup">Cadangkan semua</button><label class="btn">Pulihkan cadangan<input id="restore" type="file" accept=".json" hidden></label></div>
-  </header>
-  <div class="dash" id="paneHome">
-    <div class="hero">
-      <div><h1>Proyek kamu</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
-      <div class="actions"><button id="new" class="primary">+ Buat proyek baru</button><button type="button" class="ideasBtn">Ide judul AI</button><button id="resume" hidden></button></div>
+  <aside class="side">
+    <div class="brand"><span class="logo">Z<i>✦</i></span><span><b>ZodiakTalk</b><small>Studio konten</small></span></div>
+    <nav class="menu" aria-label="Menu utama">
+      <a href="#/"><svg class="ic"><use href="#i-grid"/></svg>Ringkasan</a>
+      <a href="#/projects"><svg class="ic"><use href="#i-folder"/></svg>Proyek<em id="cntProj"></em></a>
+      <a href="#/monitor"><svg class="ic"><use href="#i-activity"/></svg>Monitoring</a>
+      <p class="grp">Rencana konten</p>
+      <button type="button" class="ideasBtn"><svg class="ic"><use href="#i-bulb"/></svg>Ide judul AI</button>
+      <button type="button" class="newBtn"><svg class="ic"><use href="#i-plus"/></svg>Proyek baru</button>
+      <p class="grp">Data &amp; bantuan</p>
+      <a href="#/import"><svg class="ic"><use href="#i-upload"/></svg>Impor data</a>
+      <a class="adminlink" href="/admin.html" hidden><svg class="ic"><use href="#i-shield"/></svg>Admin</a>
+    </nav>
+    <div class="dataBox">
+      <p class="sync" role="status"><svg class="ic"><use href="#i-cloud"/></svg><span></span></p>
+      <div class="row2"><button id="backup" title="Opsional: data sudah tersimpan otomatis di server">Unduh cadangan</button><label class="btn">Pulihkan cadangan<input id="restore" type="file" accept=".json" hidden></label></div>
     </div>
-    <div id="drop" class="drop">
-      <div><b>Upload template Excel/CSV</b><p>Bisa banyak file sekaligus. Tiap file (atau tiap lembar di dalam satu file Excel) otomatis menjadi satu proyek, tanpa klik "Buat proyek".</p>
-      <p class="links"><a href="template-zodiak.xlsx" download>Template Instagram</a> · <a href="template-tiktok.xlsx" download>Template TikTok</a></p></div>
-      <label class="btn primary">Pilih file<input id="bulk" type="file" accept=".xlsx,.csv" multiple hidden></label>
+    <div class="userBox"><span class="avatar"></span><span class="uname"><b class="who"></b><small>Akun aktif</small></span><button class="logout" type="button" title="Keluar" aria-label="Keluar"><svg class="ic"><use href="#i-logout"/></svg></button></div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar"><div class="brand"><span class="logo">Z<i>✦</i></span><b>ZodiakTalk</b></div>
+      <div class="actions"><button type="button" class="newBtn cta" aria-label="Proyek baru"><svg class="ic"><use href="#i-plus"/></svg></button><span class="avatar"></span></div></header>
+
+    <div class="dash pane" id="paneOv">
+      <div class="phead"><div><h1 id="hello">Halo</h1><p>Ini ringkasan konten kamu.</p></div>
+        <div class="pact"><div class="seg2" id="ovPl" role="group" aria-label="Platform"><button type="button" data-v="all">Semua</button><button type="button" data-v="instagram">Instagram</button><button type="button" data-v="tiktok">TikTok</button><button type="button" data-v="threads">Threads</button></div>
+        <button type="button" class="newBtn cta"><svg class="ic"><use href="#i-plus"/></svg>Tambah</button></div></div>
+      <section class="card2"><h2>Yang perlu dikerjakan</h2><div id="todo" class="todo"></div></section>
+      <section class="card2"><div class="phead2"><div><h2 id="perfT">Performa 30 hari terakhir</h2><p id="perfD" class="muted"></p></div>
+        <div class="seg2 sm" id="ovRange" role="group" aria-label="Rentang"><button type="button" data-v="7">7 hari</button><button type="button" data-v="30">30 hari</button><button type="button" data-v="90">3 bulan</button><button type="button" data-v="365">1 tahun</button></div></div>
+        <div id="tiles" class="tiles"></div>
+        <h3 class="ch">Upload menurut tanggal</h3><div id="chart" class="chart"></div><div id="legend" class="legend"></div></section>
     </div>
-    <div id="importResult" class="result" hidden></div>
-    <input id="search" type="search" placeholder="Cari nama atau judul proyek" aria-label="Cari proyek">
-    <div id="list"></div>
-    <p id="empty" hidden></p>
-    <p class="note">Proyek tersimpan di browser dan perangkat ini saja. Cadangkan secara berkala.</p>
-  </div>
-  <div class="dash" id="paneMon">
+
+    <div class="dash pane" id="paneHome">
+      <div class="phead"><div><h1>Proyek</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
+        <div class="pact"><button id="resume" type="button" hidden></button><button type="button" class="newBtn cta"><svg class="ic"><use href="#i-plus"/></svg>Proyek baru</button></div></div>
+      <input id="search" type="search" placeholder="Cari nama atau judul proyek" aria-label="Cari proyek">
+      <div id="list"></div>
+      <p id="empty" hidden></p>
+    </div>
+
+  <div class="dash pane" id="paneMon">
     <div class="hero"><div><h1>Monitoring upload</h1><p>Pantau status upload Instagram, TikTok, dan Threads untuk semua proyek.</p></div>
       <div class="actions"><button type="button" class="ideasBtn">Ide judul AI</button><button id="mCsv" type="button">Unduh laporan (CSV)</button></div></div>
     <div id="monitor" class="monitor" aria-label="Ringkasan upload"></div>
@@ -38,6 +73,23 @@
       <select id="mFilter" aria-label="Filter"><option value="all">Semua proyek</option><option value="instagram:belum">Belum diupload di Instagram</option><option value="tiktok:belum">Belum diupload di TikTok</option><option value="threads:belum">Belum diupload di Threads</option><option value="instagram:sudah">Sudah diupload di Instagram</option><option value="tiktok:sudah">Sudah diupload di TikTok</option><option value="threads:sudah">Sudah diupload di Threads</option></select></div>
     <div class="tablewrap"><table class="mtable"><thead><tr><th>Proyek</th><th>Format</th><th>Instagram</th><th>TikTok</th><th>Threads</th><th>Diubah</th></tr></thead><tbody id="mRows"></tbody></table></div>
     <p id="mEmpty" hidden></p>
+  </div>
+
+    <div class="dash pane" id="paneImp">
+      <div class="phead"><div><h1>Impor data</h1><p>Upload banyak template sekaligus; tiap file atau lembar menjadi satu proyek.</p></div></div>
+      <div id="drop" class="drop">
+      <div><b>Upload template Excel/CSV</b><p>Bisa banyak file sekaligus. Tiap file (atau tiap lembar di dalam satu file Excel) otomatis menjadi satu proyek, tanpa klik "Buat proyek".</p>
+      <p class="links"><a href="template-zodiak.xlsx" download>Template Instagram</a> · <a href="template-tiktok.xlsx" download>Template TikTok</a></p></div>
+      <label class="btn primary">Pilih file<input id="bulk" type="file" accept=".xlsx,.csv" multiple hidden></label>
+    </div>
+    <div id="importResult" class="result" hidden></div>
+    
+      <section class="card2"><h2>Cadangan</h2><p class="muted">Proyek tersimpan otomatis di server. Cadangan manual bersifat opsional.</p>
+        <div class="row"><button type="button" class="bkProxy" data-t="backup">Unduh cadangan</button><button type="button" class="bkProxy" data-t="restore">Pulihkan cadangan</button></div></section>
+    </div>
+    <nav class="tabbar" aria-label="Menu">
+      <a href="#/"><svg class="ic"><use href="#i-grid"/></svg><span>Ringkasan</span></a><a href="#/projects"><svg class="ic"><use href="#i-folder"/></svg><span>Proyek</span></a><a href="#/monitor"><svg class="ic"><use href="#i-activity"/></svg><span>Monitoring</span></a><button type="button" class="ideasBtn"><svg class="ic"><use href="#i-bulb"/></svg><span>Ide judul</span></button><a href="#/import"><svg class="ic"><use href="#i-upload"/></svg><span>Impor</span></a>
+    </nav>
   </div>
 </section>
 
@@ -106,12 +158,12 @@
 
 <section id="editor">
 <header>
-  <div class="actions"><a class="btn" href="#/">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
+  <div class="actions"><a class="btn" href="#/projects">← Dashboard</a><input id="projName" aria-label="Nama proyek" maxlength="80"></div>
   <div class="actions">
     <button id="upBtn"></button>
     <button id="capBtn">Caption</button>
     <button id="dlOne">Unduh halaman ini</button>
-    <button id="dlAll" class="primary">Unduh format ini (ZIP)</button><button id="dlBoth">Unduh IG + TikTok (ZIP)</button><span class="who"></span><button class="logout" type="button">Keluar</button>
+    <button id="dlAll" class="primary">Unduh format ini (ZIP)</button><button id="dlBoth">Unduh IG + TikTok (ZIP)</button><span class="sync" role="status"></span><span class="who"></span><button class="logout" type="button">Keluar</button>
   </div>
 </header>
 <main>
