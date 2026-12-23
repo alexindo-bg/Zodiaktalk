@@ -470,10 +470,12 @@ function coverThumb(data){
 const PLATS=[['instagram','Instagram'],['tiktok','TikTok'],['threads','Threads']];
 const isDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 // Status upload per platform dan per zodiak: ups[platform] = {date, link, signs:{id:true}}
+const MKEYS=['views','likes','comments','shares','saves'];
+function cleanMetrics(m){const o={};let any=false;for(const k of MKEYS){const n=Number(m?.[k]);o[k]=Number.isFinite(n)&&n>0?Math.round(n):0;if(o[k])any=true}return any?o:null}
 function upsOf(p){
   const u={};
   for(const [pl] of PLATS){const r=p.ups?.[pl];
-    u[pl]={date:isDay(r?.date)?r.date:'',link:typeof r?.link==='string'?r.link:'',signs:Object.fromEntries(IDS.filter(i=>r?.signs?.[i]===true).map(i=>[i,true]))};}
+    u[pl]={date:isDay(r?.date)?r.date:'',link:typeof r?.link==='string'?r.link:'',signs:Object.fromEntries(IDS.filter(i=>r?.signs?.[i]===true).map(i=>[i,true])),metrics:cleanMetrics(r?.metrics)};}
   if(!p.ups&&p.uploaded) u.instagram={date:p.uploaded,link:p.link||'',signs:Object.fromEntries(IDS.map(i=>[i,true]))}; // data lama = Instagram sudah diupload
   return u;
 }
@@ -550,6 +552,7 @@ function dashboard(){
   if(v==='monitor') return monitorView();
   if(v==='overview') return overviewView();
   if(v==='projects') return projectsView();
+  if(window.ZT.views[v]) return window.ZT.views[v]();
 }
 function projectsView(){
   const all=Store.all().sort((a,b)=>b.updated-a.updated);
@@ -896,14 +899,14 @@ $('#capDialog').addEventListener('close',()=>{if(!current)dashboard()});
 $('#capBtn').onclick=()=>{closeInline();openCaption(current)};
 
 // ---- Cadangan semua proyek ----
-$('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.all()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);
+$('#backup').onclick=()=>download(new Blob([JSON.stringify({projects:Store.raw()},null,1)],{type:'application/json'}),`cadangan-zodiaktalk-${today()}.json`);
 $('#restore').onchange=async ev=>{
   const f=ev.target.files[0]; if(!f) return;
   try{
     const d=JSON.parse(await f.text());
     const items=Array.isArray(d.projects)?d.projects:d.signs?[{name:f.name.replace(/\.json$/i,''),data:d}]:[];
     let n=0;
-    for(const p of items) if(p?.data?.signs&&Store.add(String(p.name||'Proyek').slice(0,80),clean(p.data),{uploaded:p.uploaded,link:p.link,ups:p.ups})) n++;
+    for(const p of items){ if(p?.sys&&/^sys\w+$/.test(p.id||'')&&p.data){Store.sysSet(p.id.slice(3),p.data);n++;continue} if(p?.data?.signs&&Store.add(String(p.name||'Proyek').slice(0,80),clean(p.data),{uploaded:p.uploaded,link:p.link,ups:p.ups})) n++; }
     alert(n?`${n} proyek ditambahkan.`:'Tidak ada proyek yang bisa dipulihkan.');
   }catch{alert('File cadangan tidak valid.')}
   ev.target.value=''; dashboard();
@@ -924,7 +927,8 @@ function route(){
   const id=location.hash.match(/^#\/p\/([\w-]+)$/)?.[1], p=id&&Store.get(id);
   if(id&&!p){location.hash='#/projects';return}
   current=null; backup=null; $('#undo').disabled=true; status('');
-  const hv={'#/projects':'projects','#/monitor':'monitor','#/import':'import'}[location.hash]||'overview', view=p?'editor':hv;
+  const hv=['projects','monitor','import','postingan','analitik','audiens','invoice','ratecard'].find(v=>location.hash==='#/'+v)||'overview', view=p?'editor':hv;
+  document.querySelectorAll('.pane').forEach(e=>e.hidden=e.dataset.view!==view);
   document.body.dataset.view=view;
   document.querySelectorAll('.menu a,.tabbar a').forEach(a=>a.setAttribute('aria-current',String(a.getAttribute('href')===(view==='overview'?'#/':'#/'+view))));
   window.scrollTo(0,0);
@@ -943,6 +947,7 @@ addEventListener('storage',e=>{
   closeInline(); state=clean(p.data); saved=JSON.stringify(state); applyFormat(); editorHeader(); panel(); render(true);
 });
 
+window.ZT={el,svgEl,svgIcon,upsOf,upCount,isDone,PLATS,IDS,today,tanggal,open_,askUpload,PCOL,copy,download,views:{},get me(){return me},refresh:()=>dashboard()};
 const names=['logo-cover','script','logo-footer','closing','tt-logo-cover','tt-script','tt-part','tt-logo-footer','tt-closing',...IDS.flatMap(i=>['icon-'+i,'wm-'+i])];
 (async()=>{
   let sess; try{sess=await checkSession()}catch(e){$('#boot').textContent=e.message+' Aplikasi harus dijalankan lewat Vercel.';return}

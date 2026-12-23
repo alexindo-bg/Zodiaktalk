@@ -14,14 +14,15 @@ window.Store=(function(){
     }catch{}
   }
   const valid=p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&p.data;
-  function all(){
-    let raw=null;
-    try{raw=localStorage.getItem(KEY); if(!raw) return []; return JSON.parse(raw).filter(valid)}
+  function raw(){
+    let txt=null;
+    try{txt=localStorage.getItem(KEY); if(!txt) return []; return JSON.parse(txt).filter(valid)}
     catch{ // data rusak: amankan salinannya sebelum tertimpa
-      try{if(raw)localStorage.setItem(KEY+'-rusak',raw)}catch{}
+      try{if(txt)localStorage.setItem(KEY+'-rusak',txt)}catch{}
       return [];
     }
   }
+  const all=()=>raw().filter(p=>!p.sys); // proyek saja; catatan sistem (audiens, invoice, rate card) disembunyikan
   const write=list=>{try{localStorage.setItem(KEY,JSON.stringify(list));return true}catch{return false}};
   const saveQ=()=>{try{localStorage.setItem(KEY+':q',JSON.stringify(q))}catch{}};
   const mark=id=>{q.del=q.del.filter(x=>x!==id);if(!q.push.includes(id))q.push.push(id);saveQ();schedule()};
@@ -31,16 +32,25 @@ window.Store=(function(){
     const now=Date.now();
     const p={id:now.toString(36)+Math.random().toString(36).slice(2,8),name,created:now,updated:now,rev:now,
       uploaded:day(extra.uploaded),link:typeof extra.link==='string'?extra.link:'',ups:extra.ups&&typeof extra.ups==='object'?extra.ups:undefined,data:JSON.parse(JSON.stringify(data))};
-    if(!write([...all(),p])) return null; mark(p.id); return p;
+    if(!write([...raw(),p])) return null; mark(p.id); return p;
   }
   function update(id,patch,touch=true){
-    const list=all(), p=list.find(p=>p.id===id); if(!p) return false;
+    const list=raw(), p=list.find(p=>p.id===id); if(!p) return false;
     Object.assign(p,patch,touch?{updated:Date.now()}:{},{rev:Date.now()}); const ok=write(list); if(ok) mark(id); return ok;
   }
   function remove(id){
-    const ok=write(all().filter(p=>p.id!==id));
+    const ok=write(raw().filter(p=>p.id!==id));
     if(ok){q.push=q.push.filter(x=>x!==id);if(!q.del.includes(id))q.del.push(id);saveQ();schedule(300)}
     return ok;
+  }
+  // Catatan sistem per akun (audiens, invoice, rate card): disimpan & disinkronkan seperti proyek, tetapi tidak muncul di daftar proyek.
+  const sysId=n=>'sys'+n;
+  const sysGet=(n,def)=>{const p=raw().find(x=>x.id===sysId(n)); return p?p.data:def};
+  function sysSet(n,data){
+    const list=raw(), now=Date.now(); let p=list.find(x=>x.id===sysId(n));
+    if(p){p.data=JSON.parse(JSON.stringify(data));p.updated=p.rev=now}
+    else list.push({id:sysId(n),name:'sys:'+n,sys:true,created:now,updated:now,rev:now,data:JSON.parse(JSON.stringify(data))});
+    const ok=write(list); if(ok) mark(sysId(n)); return ok;
   }
   function migrate(oldKey,clean){
     try{
@@ -68,10 +78,10 @@ window.Store=(function(){
     try{
       if(q.del.length){const ids=q.del.slice(0,50); await api({op:'delete',ids},keepalive); q.del=q.del.filter(x=>!ids.includes(x))}
       while(q.push.length){
-        const ids=q.push.slice(0,10), sent=all().filter(p=>ids.includes(p.id)), ver=new Map(sent.map(p=>[p.id,rev(p)]));
+        const ids=q.push.slice(0,10), sent=raw().filter(p=>ids.includes(p.id)), ver=new Map(sent.map(p=>[p.id,rev(p)]));
         if(sent.length) await api({op:'save',projects:sent},keepalive);
         // hanya hapus dari antrean jika proyek tidak berubah lagi selama pengiriman
-        const now=new Map(all().map(p=>[p.id,rev(p)]));
+        const now=new Map(raw().map(p=>[p.id,rev(p)]));
         q.push=q.push.filter(x=>!(ids.includes(x)&&(!now.has(x)||now.get(x)===ver.get(x))));
         saveQ();
       }
@@ -85,7 +95,7 @@ window.Store=(function(){
   async function pull(notify=true){
     const d=await api({op:'list'});
     enabled=!!d.enabled; if(!enabled){setState('local');return false}
-    const local=all(), byId=new Map(local.map(p=>[p.id,p])), srv=new Map(d.projects.map(p=>[p.id,p])), gone=d.gone||{};
+    const local=raw(), byId=new Map(local.map(p=>[p.id,p])), srv=new Map(d.projects.map(p=>[p.id,p])), gone=d.gone||{};
     let changed=false, list=[...local];
     for(const s of d.projects){
       const l=byId.get(s.id);
@@ -112,6 +122,6 @@ window.Store=(function(){
     else if(enabled&&!q.push.length&&!q.del.length&&document.body.dataset.view!=='editor') pull().catch(()=>{});
   });
   addEventListener('online',()=>{if(q.push.length||q.del.length)flush()});
-  return {get KEY(){return KEY},use,all,add,update,migrate,remove,get:id=>all().find(p=>p.id===id),
+  return {get KEY(){return KEY},use,all,raw,sysGet,sysSet,add,update,migrate,remove,get:id=>all().find(p=>p.id===id),
     sync:()=>pull(false).catch(()=>setState('offline')), onChange:f=>listeners.push(f), get state(){return state}, flush};
 })();

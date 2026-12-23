@@ -19,6 +19,12 @@
 <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L3 10l7 3 3 7zM10 13l11-10"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
 <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></symbol>
 </defs></svg>
 <section id="home">
@@ -26,11 +32,17 @@
     <div class="brand"><span class="logo">Z<i>✦</i></span><span><b>ZodiakTalk</b><small>Studio konten</small></span></div>
     <nav class="menu" aria-label="Menu utama">
       <a href="#/"><svg class="ic"><use href="#i-grid"/></svg>Ringkasan</a>
+      <a href="#/postingan"><svg class="ic"><use href="#i-send"/></svg>Postingan</a>
+      <a href="#/analitik"><svg class="ic"><use href="#i-chart"/></svg>Analitik</a>
+      <a href="#/audiens"><svg class="ic"><use href="#i-users"/></svg>Audiens</a>
+      <p class="grp">Rencana konten</p>
       <a href="#/projects"><svg class="ic"><use href="#i-folder"/></svg>Proyek<em id="cntProj"></em></a>
       <a href="#/monitor"><svg class="ic"><use href="#i-activity"/></svg>Monitoring</a>
-      <p class="grp">Rencana konten</p>
       <button type="button" class="ideasBtn"><svg class="ic"><use href="#i-bulb"/></svg>Ide judul AI</button>
       <button type="button" class="newBtn"><svg class="ic"><use href="#i-plus"/></svg>Proyek baru</button>
+      <p class="grp">Kerjaan endorse</p>
+      <a href="#/invoice"><svg class="ic"><use href="#i-receipt"/></svg>Invoice</a>
+      <a href="#/ratecard"><svg class="ic"><use href="#i-tag"/></svg>Rate card</a>
       <p class="grp">Data &amp; bantuan</p>
       <a href="#/import"><svg class="ic"><use href="#i-upload"/></svg>Impor data</a>
       <a class="adminlink" href="/admin.html" hidden><svg class="ic"><use href="#i-shield"/></svg>Admin</a>
@@ -46,7 +58,7 @@
     <header class="topbar"><div class="brand"><span class="logo">Z<i>✦</i></span><b>ZodiakTalk</b></div>
       <div class="actions"><button type="button" class="newBtn cta" aria-label="Proyek baru"><svg class="ic"><use href="#i-plus"/></svg></button><span class="avatar"></span></div></header>
 
-    <div class="dash pane" id="paneOv">
+    <div class="dash pane" id="paneOv" data-view="overview" hidden>
       <div class="phead"><div><h1 id="hello">Halo</h1><p>Ini ringkasan konten kamu.</p></div>
         <div class="pact"><div class="seg2" id="ovPl" role="group" aria-label="Platform"><button type="button" data-v="all">Semua</button><button type="button" data-v="instagram">Instagram</button><button type="button" data-v="tiktok">TikTok</button><button type="button" data-v="threads">Threads</button></div>
         <button type="button" class="newBtn cta"><svg class="ic"><use href="#i-plus"/></svg>Tambah</button></div></div>
@@ -57,7 +69,7 @@
         <h3 class="ch">Upload menurut tanggal</h3><div id="chart" class="chart"></div><div id="legend" class="legend"></div></section>
     </div>
 
-    <div class="dash pane" id="paneHome">
+    <div class="dash pane" id="paneHome" data-view="projects" hidden>
       <div class="phead"><div><h1>Proyek</h1><p>Buat konten baru atau lanjutkan proyek yang sudah berjalan.</p></div>
         <div class="pact"><button id="resume" type="button" hidden></button><button type="button" class="newBtn cta"><svg class="ic"><use href="#i-plus"/></svg>Proyek baru</button></div></div>
       <input id="search" type="search" placeholder="Cari nama atau judul proyek" aria-label="Cari proyek">
@@ -65,7 +77,7 @@
       <p id="empty" hidden></p>
     </div>
 
-  <div class="dash pane" id="paneMon">
+  <div class="dash pane" id="paneMon" data-view="monitor" hidden>
     <div class="hero"><div><h1>Monitoring upload</h1><p>Pantau status upload Instagram, TikTok, dan Threads untuk semua proyek.</p></div>
       <div class="actions"><button type="button" class="ideasBtn">Ide judul AI</button><button id="mCsv" type="button">Unduh laporan (CSV)</button></div></div>
     <div id="monitor" class="monitor" aria-label="Ringkasan upload"></div>
@@ -75,7 +87,7 @@
     <p id="mEmpty" hidden></p>
   </div>
 
-    <div class="dash pane" id="paneImp">
+    <div class="dash pane" id="paneImp" data-view="import" hidden>
       <div class="phead"><div><h1>Impor data</h1><p>Upload banyak template sekaligus; tiap file atau lembar menjadi satu proyek.</p></div></div>
       <div id="drop" class="drop">
       <div><b>Upload template Excel/CSV</b><p>Bisa banyak file sekaligus. Tiap file (atau tiap lembar di dalam satu file Excel) otomatis menjadi satu proyek, tanpa klik "Buat proyek".</p>
@@ -87,12 +99,26 @@
       <section class="card2"><h2>Cadangan</h2><p class="muted">Proyek tersimpan otomatis di server. Cadangan manual bersifat opsional.</p>
         <div class="row"><button type="button" class="bkProxy" data-t="backup">Unduh cadangan</button><button type="button" class="bkProxy" data-t="restore">Pulihkan cadangan</button></div></section>
     </div>
+    <div class="dash pane" id="pane_postingan" data-view="postingan" hidden></div>
+    <div class="dash pane" id="pane_analitik" data-view="analitik" hidden></div>
+    <div class="dash pane" id="pane_audiens" data-view="audiens" hidden></div>
+    <div class="dash pane" id="pane_invoice" data-view="invoice" hidden></div>
+    <div class="dash pane" id="pane_ratecard" data-view="ratecard" hidden></div>
     <nav class="tabbar" aria-label="Menu">
-      <a href="#/"><svg class="ic"><use href="#i-grid"/></svg><span>Ringkasan</span></a><a href="#/projects"><svg class="ic"><use href="#i-folder"/></svg><span>Proyek</span></a><a href="#/monitor"><svg class="ic"><use href="#i-activity"/></svg><span>Monitoring</span></a><button type="button" class="ideasBtn"><svg class="ic"><use href="#i-bulb"/></svg><span>Ide judul</span></button><a href="#/import"><svg class="ic"><use href="#i-upload"/></svg><span>Impor</span></a>
+      <a href="#/"><svg class="ic"><use href="#i-grid"/></svg><span>Ringkasan</span></a><a href="#/projects"><svg class="ic"><use href="#i-folder"/></svg><span>Proyek</span></a><a href="#/postingan"><svg class="ic"><use href="#i-send"/></svg><span>Postingan</span></a><a href="#/analitik"><svg class="ic"><use href="#i-chart"/></svg><span>Analitik</span></a><button type="button" id="moreBtn"><svg class="ic"><use href="#i-dots"/></svg><span>Lainnya</span></button>
     </nav>
   </div>
 </section>
 
+<dialog id="moreDialog" class="narrow">
+  <h2>Menu lainnya</h2>
+  <div class="vstack moreList">
+    <a href="#/monitor"><svg class="ic"><use href="#i-activity"/></svg>Monitoring</a><a href="#/audiens"><svg class="ic"><use href="#i-users"/></svg>Audiens</a><a href="#/invoice"><svg class="ic"><use href="#i-receipt"/></svg>Invoice</a><a href="#/ratecard"><svg class="ic"><use href="#i-tag"/></svg>Rate card</a>
+    <button type="button" class="ideasBtn"><svg class="ic"><use href="#i-bulb"/></svg>Ide judul AI</button><button type="button" class="newBtn"><svg class="ic"><use href="#i-plus"/></svg>Proyek baru</button><a href="#/import"><svg class="ic"><use href="#i-upload"/></svg>Impor data</a><a class="adminlink" href="/admin.html" hidden><svg class="ic"><use href="#i-shield"/></svg>Admin</a>
+    <button type="button" class="logout"><svg class="ic"><use href="#i-logout"/></svg>Keluar</button>
+  </div>
+  <button type="button" data-close>Tutup</button>
+</dialog>
 <dialog id="newDialog">
   <form id="newForm">
     <h2>Proyek baru</h2>
@@ -228,5 +254,7 @@
 <script src="threads.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
+<script src="modules.js"></script>
+<div id="printArea" aria-hidden="true"></div>
 </body>
 </html>
