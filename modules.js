@@ -20,89 +20,158 @@ function dlg(cls,...kids){const d=el('dialog',{className:cls});d.append(...kids)
 const close=d=>el('button',{type:'button',textContent:'Batal',onclick:()=>d.close()});
 const field=(label,input)=>el('label',{className:'fld'},el('span',{textContent:label}),input);
 
-// ===== data postingan =====
-function posts(){
+// ===== data postingan (format tiap platform meniru spreadsheet masing-masing) =====
+const COLS={
+  instagram:[['title','Judul','t'],['date','Tanggal','d'],['views','View','n'],['likes','Like','n'],['comments','Komen','n'],['shares','Share','n'],['pu','PU (Posting ulang)','n'],['saves','Save','n'],['follow','New Follower','n'],['pq','Qty','n'],['song','Song','t'],['pay','Payment','n'],['reach','Dijangkau','n'],['visits','Kunj. Profil','n'],['sFeed','Kabar %','p'],['sStory','Cerita %','p'],['sProf','Profil %','p'],['sExp','Jelajahi %','p']],
+  tiktok:[['title','Judul','t'],['caption','Caption','t'],['date','Tanggal','d'],['time','Jam Post','h'],['views','View','n'],['likes','Like','n'],['comments','Komen','n'],['shares','Share','n'],['saves','Save','n'],['follow','New Follower','n'],['pq','Qty','n'],['song','Song','t'],['pay','Payment','n']],
+  threads:[['title','Judul','t'],['date','Tanggal','d'],['views','Tayangan','n'],['audience','Pemirsa','n'],['likes','Like','n'],['comments','Balasan','n'],['reposts','Repost','n'],['shares','Share','n'],['follow','Mengikuti','n'],['pq','Qty','n'],['song','Song','t'],['pay','Payment','n']]
+};
+const MON={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,agt:8,ags:8,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
+function parseDate(v){v=String(v||'').trim();let m;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;
+  if(m=v.match(/^(\d{1,2})[-\/ .]([A-Za-z]+|\d{1,2})[-\/ .](\d{2,4})$/)){const d=+m[1],mo=isNaN(m[2])?MON[m[2].slice(0,3).toLowerCase()]:+m[2];let y=+m[3];if(y<100)y+=2000;
+    if(mo&&d>=1&&d<=31&&mo<=12)return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+  return ''}
+function parseNum(v){v=String(v??'').replace('%','');v=String(v??'').trim();if(!v||v==='-')return null;const n=Math.round(Number(v.replace(/\./g,'').replace(/\s/g,'').replace(',','.')));return Number.isFinite(n)&&n>=0?n:null}
+const parseTime=v=>{const m=String(v||'').trim().match(/^(\d{1,2})[.:](\d{2})/);return m&&+m[1]<24?`${m[1].padStart(2,'0')}:${m[2]}`:''};
+const pdoc=()=>{const d=Store.sysGet('posts',{});return{list:Array.isArray(d.list)?d.list:[]}};
+const LIMIT=800;
+const inter=r=>sum(['likes','comments','shares','saves','reposts','pu'],k=>r[k]);
+const er=r=>r.views?inter(r)/r.views*100:null;
+const pct=(a,b,d=1)=>b?(a/b*100).toFixed(d).replace('.',',')+'%':'-';
+const sortPosts=a=>a.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+function fromProjects(D){
   const out=[];
   for(const p of Store.all()){const u=upsOf(p);
-    for(const [pl] of PLATS){const r=u[pl],n=Z.upCount(u,pl);
-      if(!r.date&&!n) continue;
-      out.push({id:p.id,name:p.name,pl,date:r.date,link:r.link,n,done:n===12,m:r.metrics||{}})}}
-  return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    for(const [pl] of PLATS){const r=u[pl];if(!r.date&&!Z.upCount(u,pl))continue;
+      if(D.list.some(x=>x.pid===p.id&&x.pl===pl))continue;
+      const m=r.metrics||{};out.push({id:uid(),pl,pid:p.id,title:p.name,date:r.date||'',...Object.fromEntries(['views','likes','comments','shares','saves'].filter(k=>m[k]).map(k=>[k,m[k]]))})}}
+  return out;
 }
-const inter=m=>(m.likes||0)+(m.comments||0)+(m.shares||0)+(m.saves||0);
-const er=m=>m.views?inter(m)/m.views*100:null;
-const erT=m=>{const v=er(m);return v==null?'-':v.toFixed(1).replace('.',',')+'%'};
-
-function metricDialog(r){
-  const inp={};const d=dlg('');
-  const form=el('div',{className:'vstack'});
-  for(const [k,l] of [['views','Views / tayangan'],['likes','Suka'],['comments','Komentar'],['shares','Bagikan'],['saves','Simpan']]){
-    inp[k]=el('input',{type:'number',min:0,inputMode:'numeric',value:r.m[k]||''});form.append(field(l,inp[k]))}
-  d.append(el('h2',{textContent:`Metrik ${PN[r.pl]}`}),el('p',{className:'muted',textContent:r.name}),form,
-    el('div',{className:'row'},close(d),el('button',{type:'button',className:'primary',textContent:'Simpan',onclick:()=>{
-      const p=Store.get(r.id);if(!p)return d.close();
-      const ups=JSON.parse(JSON.stringify(p.ups||{}));ups[r.pl]=ups[r.pl]||{date:r.date,link:r.link,signs:{}};
-      const m={};for(const k in inp)m[k]=Math.max(0,Math.round(Number(inp[k].value)||0));
-      ups[r.pl].metrics=m;Store.update(r.id,{ups},false);d.close();Z.refresh()}})));
+function pasteDialog(pl,done){
+  const cols=COLS[pl],d=dlg('wide');
+  const ta=el('textarea',{rows:9,placeholder:'Tempel baris dari spreadsheet di sini…'});
+  d.append(el('h2',{textContent:`Tempel data ${PN[pl]}`}),
+    el('p',{className:'muted',textContent:'Salin baris dari Google Sheets / Excel (kolom NO boleh ikut). Urutan kolom:'}),
+    el('p',{className:'colhint',textContent:cols.map(c=>c[1]).join(' · ')}),ta,
+    el('div',{className:'row'},close(d),el('button',{type:'button',className:'primary',textContent:'Impor',onclick:()=>{
+      const D=pdoc(),before=D.list.slice(),used=new Set();let add=0,upd=0,skip=0;
+      for(const line of ta.value.split(/\r?\n/)){if(!line.trim())continue;let c=line.split('\t').map(x=>x.trim());
+        const di=cols.findIndex(q=>q[2]==='d');if(/^\d{1,4}$/.test(c[0])&&!parseDate(c[di])&&parseDate(c[di+1]))c.shift();
+        const o={};cols.forEach(([k,,t],i)=>{const v=c[i]??'';if(t==='n'||t==='p'){const n=parseNum(v);if(n!=null)o[k]=t==='p'?Math.min(100,n):n}else if(t==='d')o[k]=parseDate(v);else if(t==='h'){const h=parseTime(v);if(h)o[k]=h}else if(v)o[k]=v.slice(0,200)});
+        if(!o.date||!o.title){skip++;continue}
+        const ex=before.find(x=>!used.has(x.id)&&x.pl===pl&&x.title===o.title&&x.date===o.date);if(ex)used.add(ex.id);
+        if(ex){Object.assign(ex,o);upd++}else{if(D.list.length>=LIMIT){skip++;continue}D.list.push({id:uid(),pl,...o});add++}}
+      Store.sysSet('posts',D);d.close();alert(`Selesai: ${add} baris baru, ${upd} diperbarui, ${skip} dilewati.`);done()}})));
 }
-
 Z.views.postingan=()=>{
-  const root=pane('postingan'),s=ui.post,all=posts();
-  const rows=all.filter(r=>(s.pl==='all'||r.pl===s.pl)&&r.name.toLowerCase().includes(s.q.toLowerCase()));
-  const q=el('input',{type:'search',placeholder:'Cari proyek…',value:s.q});
-  q.oninput=()=>{s.q=q.value;Z.views.postingan();const n=$('#pane_postingan input[type=search]');n.focus();n.setSelectionRange(99,99)};
-  const tb=el('table',{className:'mtable'},el('thead',{},el('tr',{},...['Proyek','Platform','Tanggal','Views','Suka','Komentar','Bagikan','Simpan','ER',''].map(t=>el('th',{textContent:t})))));
-  const tbody=el('tbody');
-  for(const r of rows){
-    tbody.append(el('tr',{},
-      el('td',{className:'pn'},el('button',{className:'linklike',textContent:r.name,onclick:()=>Z.open_(r.id)})),
-      el('td',{},el('i',{className:'dot',style:`background:${PCOL[r.pl]}`}),PN[r.pl],el('small',{textContent:r.done?'12/12 zodiak':`${r.n}/12 zodiak`})),
-      el('td',{textContent:r.date?tanggal(r.date):'-'}),
-      ...['views','likes','comments','shares','saves'].map(k=>el('td',{className:'n',textContent:r.m[k]?num(r.m[k]):'-'})),
-      el('td',{className:'n',textContent:erT(r.m)}),
-      el('td',{},el('button',{type:'button',textContent:'Isi metrik',onclick:()=>metricDialog(r)}))));}
-  tb.append(tbody);
-  root.replaceChildren(head('Postingan','Semua konten yang sudah diupload, plus metriknya (diisi manual).',
-      seg([['all','Semua'],...PLATS],s.pl,v=>{s.pl=v;Z.views.postingan()})),
-    el('div',{className:'mbar'},q),
-    rows.length?el('div',{className:'tablewrap'},tb):empty(all.length?'Tidak ada yang cocok.':'Belum ada postingan. Tandai proyek sebagai sudah diupload dulu di Proyek.'));
+  const root=pane('postingan'),s=ui.post;if(!s.pl||s.pl==='all')s.pl='instagram';s.limit=s.limit||50;
+  const D=pdoc(),cols=COLS[s.pl],save=()=>Store.sysSet('posts',D),again=()=>Z.views.postingan();
+  const mine=sortPosts(D.list.filter(r=>r.pl===s.pl&&(r.title||'').toLowerCase().includes((s.q||'').toLowerCase())));
+  const order=D.list.filter(r=>r.pl===s.pl).sort((a,b)=>(a.date||'').localeCompare(b.date||'')),no=new Map(order.map((r,i)=>[r.id,i+1]));
+  const q=el('input',{type:'search',placeholder:'Cari judul…',value:s.q||''});
+  q.oninput=()=>{s.q=q.value;again();const n=$('#pane_postingan input[type=search]');n.focus();n.setSelectionRange(99,99)};
+  const cell=(r,[k,l,t])=>{
+    const i=el('input',{className:'c-'+k,'aria-label':l});
+    if(t==='d'){i.type='date';i.value=r[k]||''}else if(t==='n'||t==='p'){i.inputMode='numeric';i.value=r[k]!=null?num(r[k]):''}else{i.value=r[k]||'';if(t==='h')i.placeholder='hh:mm'}
+    i.onchange=()=>{let v=i.value;
+      if(t==='n'||t==='p'){v=parseNum(v);if(v!=null&&t==='p')v=Math.min(100,v);if(v==null)delete r[k];else r[k]=v;i.value=v==null?'':num(v)}
+      else if(t==='h'){v=parseTime(v);if(v)r[k]=v;else delete r[k];i.value=v}
+      else if(t==='d'){r[k]=v}
+      else{if(v.trim())r[k]=v.trim().slice(0,200);else delete r[k]}
+      save();if(t==='d')again()};
+    return el('td',{},i)};
+  const tb=el('table',{className:'mtable sheetin'},el('thead',{},el('tr',{},el('th',{textContent:'NO'}),...cols.map(c=>el('th',{textContent:c[1]})),el('th'))));
+  const body=el('tbody');
+  for(const r of mine.slice(0,s.limit))body.append(el('tr',{},el('td',{className:'no',textContent:no.get(r.id)}),...cols.map(c=>cell(r,c)),
+    el('td',{className:'acts'},r.pid&&Store.get(r.pid)?el('button',{type:'button',title:'Buka proyek',textContent:'↗',onclick:()=>Z.open_(r.pid)}):'',el('button',{type:'button',title:'Hapus baris','aria-label':'Hapus baris',textContent:'✕',onclick:()=>{D.list=D.list.filter(x=>x.id!==r.id);save();again()}}))));
+  tb.append(body);
+  const cand=fromProjects(D).filter(x=>x.pl===s.pl);
+  const total=D.list.filter(r=>r.pl===s.pl).length;
+  root.replaceChildren(head('Postingan','Isi data tiap postingan sesuai format spreadsheet masing-masing platform. Tersimpan otomatis.',
+      seg(PLATS,s.pl,v=>{s.pl=v;s.limit=50;again()})),
+    el('div',{className:'mbar'},q,
+      el('button',{type:'button',className:'cta',textContent:'+ Baris',onclick:()=>{if(D.list.length>=LIMIT)return alert(`Maksimal ${LIMIT} baris.`);D.list.push({id:uid(),pl:s.pl,title:'',date:today()});save();s.q='';s.limit=50;again();setTimeout(()=>$('#pane_postingan tbody tr input.c-title')?.focus(),50)}}),
+      el('button',{type:'button',textContent:'Tempel dari spreadsheet',onclick:()=>pasteDialog(s.pl,again)}),
+      cand.length?el('button',{type:'button',textContent:`Ambil dari proyek (${cand.length})`,onclick:()=>{D.list.push(...cand.slice(0,Math.max(0,LIMIT-D.list.length)));save();again()}}):''),
+    mine.length?el('div',{className:'tablewrap'},tb):empty(total?'Tidak ada yang cocok.':`Belum ada data ${PN[s.pl]}. Klik "+ Baris" atau tempel dari spreadsheet.`),
+    mine.length>s.limit?el('p',{className:'center'},el('button',{type:'button',textContent:`Tampilkan semua (${mine.length})`,onclick:()=>{s.limit=1e9;again()}})):'');
 };
 
-// ===== analitik =====
-Z.views.analitik=()=>{
-  const root=pane('analitik'),s=ui.ana,t=today(),from=addDays(t,-s.range+1),pfrom=addDays(from,-s.range);
-  const all=posts().filter(r=>r.date&&(s.pl==='all'||r.pl===s.pl));
-  const cur=all.filter(r=>r.date>=from&&r.date<=t), prev=all.filter(r=>r.date>=pfrom&&r.date<from);
-  const V=a=>sum(a,r=>r.m.views), I=a=>sum(a,r=>inter(r.m));
-  const delta=(c,p)=>p?`${c>=p?'+':''}${Math.round((c-p)/p*100)}% vs periode lalu`:'';
-  const tiles=el('div',{className:'tiles'},
-    tile('Postingan',num(cur.length),delta(cur.length,prev.length),true),
-    tile('Views',num(V(cur)),delta(V(cur),V(prev))),
-    tile('Interaksi',num(I(cur)),delta(I(cur),I(prev))),
-    tile('Engagement rate',V(cur)?(I(cur)/V(cur)*100).toFixed(1).replace('.',',')+'%':'-','interaksi / views'));
-  // grafik views per hari (batang bertumpuk per platform), digabung per minggu bila >31 hari
-  const step=s.range>31?7:1, nb=Math.ceil(s.range/step), bins=Array.from({length:nb},()=>({instagram:0,tiktok:0,threads:0}));
-  for(const r of cur){const i=Math.min(nb-1,Math.floor((dayNum(r.date)-dayNum(from))/step));bins[i][r.pl]+=r.m.views||0}
-  const W=720,H=200,pad=30,top=Math.max(1,...bins.map(b=>b.instagram+b.tiktok+b.threads));
-  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H+24}`,class:'svgchart',role:'img','aria-label':'Views per periode'});
-  const bw=(W-pad)/nb;
+// ===== analitik per platform =====
+const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const avg=a=>a.length?sum(a,x=>x)/a.length:0;
+const median=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length?(s.length%2?s[m]:(s[m-1]+s[m])/2):0};
+function analyse(pl,rows){
+  const L=[],w=rows.filter(r=>r.views>0),n=rows.length;
+  if(!n)return L;
+  if(!w.length)return['Belum ada data View, jadi analisa belum bisa dihitung. Isi kolom View dulu.'];
+  const V=w.map(r=>r.views),av=avg(V),md=median(V),best=w.slice().sort((a,b)=>b.views-a.views)[0],worst=w.slice().sort((a,b)=>a.views-b.views)[0];
+  L.push(`Rata-rata ${num(av)} view per postingan (median ${num(md)}) dari ${w.length} postingan yang ada data View-nya.`);
+  L.push(`Terbaik: "${best.title}" (${tanggal(best.date)}) dengan ${num(best.views)} view, ${(best.views/av).toFixed(1).replace('.',',')}x rata-rata. Terendah: "${worst.title}" dengan ${num(worst.views)} view.`);
+  const tv=sum(w,r=>r.views);
+  L.push(`Engagement rate rata-rata ${pct(sum(w,inter),tv)}. Like ${pct(sum(w,r=>r.likes),tv)}, komen ${pct(sum(w,r=>r.comments),tv,2)}, share ${pct(sum(w,r=>r.shares),tv)}${pl==='tiktok'?`, save ${pct(sum(w,r=>r.saves),tv)}`:pl==='instagram'?`, save ${pct(sum(w,r=>r.saves),tv)}, posting ulang ${pct(sum(w,r=>r.pu),tv,2)}`:`, repost ${pct(sum(w,r=>r.reposts),tv)}`} dari total view.`);
+  if(pl==='instagram'){const rr=w.filter(r=>r.reach>0);if(rr.length){const vv=sum(rr,r=>r.views),re=sum(rr,r=>r.reach);L.push(`Jangkauan: ${num(re)} akun dari ${num(vv)} tayangan, tiap akun rata-rata melihat ${(vv/re).toFixed(2).replace('.',',')}x. Semakin dekat ke 1x, semakin banyak orang baru yang terjangkau.`)}
+    const pv=rows.filter(r=>r.visits>0);if(pv.length){const vi=sum(pv,r=>r.visits),fo=sum(pv,r=>r.follow),vw=sum(pv,r=>r.views),bp=pv.slice().sort((a,b)=>b.visits-a.visits)[0];L.push(`Kunjungan profil ${num(vi)} (${pct(vi,vw,2)} dari tayangan). ${fo?`Dari kunjungan itu ${pct(fo,vi)} jadi new follower. `:''}Terbanyak dari "${bp.title}" (${num(bp.visits)}).`)}
+    const sr=w.filter(r=>r.sFeed!=null||r.sStory!=null||r.sProf!=null||r.sExp!=null);if(sr.length>=1){const sv=k=>sum(sr,r=>(r[k]||0)*r.views)/Math.max(1,sum(sr,r=>r.views)),S=[['Kabar',sv('sFeed')],['Cerita',sv('sStory')],['Profil',sv('sProf')],['Jelajahi',sv('sExp')]].sort((a,b)=>b[1]-a[1]);L.push(`Sumber tayangan terbesar: ${S[0][0]} (${S[0][1].toFixed(1).replace('.',',')}%), lalu ${S[1][0]} (${S[1][1].toFixed(1).replace('.',',')}%). Jelajahi hanya ${sv('sExp').toFixed(1).replace('.',',')}%${sv('sExp')<5?', jadi sebagian besar penonton masih dari pengikut sendiri.':'.'}`)}
+    const rp2=w.filter(r=>r.pu>0);if(rp2.length>=2){const b2=rp2.slice().sort((a,b)=>b.pu-a.pu)[0];L.push(`Posting ulang terbanyak: "${b2.title}" (${num(b2.pu)} PU). Postingan yang banyak di-repost cenderung jangkauannya melebar ke akun baru.`)}}
+  if(pl==='threads'){const au=w.filter(r=>r.audience>0);if(au.length)L.push(`Pemirsa rata-rata ${num(avg(au.map(r=>r.audience)))} per postingan; tiap pemirsa rata-rata melihat ${(sum(au,r=>r.views)/sum(au,r=>r.audience)).toFixed(2).replace('.',',')}x.`)}
+  const chrono=w.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  if(chrono.length>=8){const k=Math.min(5,chrono.length>>1),a=avg(chrono.slice(-k).map(r=>r.views)),b=avg(chrono.slice(-2*k,-k).map(r=>r.views));
+    if(b)L.push(`Tren: ${k} postingan terakhir rata-rata ${num(a)} view, ${a>=b?'naik':'turun'} ${Math.abs(Math.round((a-b)/b*100))}% dibanding ${k} sebelumnya (${num(b)}).`)}
+  const byDay=DAYS.map((_,i)=>w.filter(r=>new Date(r.date+'T00:00:00Z').getUTCDay()===i)).map((a,i)=>({d:DAYS[i],n:a.length,v:avg(a.map(r=>r.views))})).filter(x=>x.n>=2).sort((a,b)=>b.v-a.v);
+  if(w.length>=8&&byDay.length>=2)L.push(`Hari upload terbaik: ${byDay[0].d} (rata-rata ${num(byDay[0].v)} view dari ${byDay[0].n} postingan). Terlemah: ${byDay.at(-1).d} (${num(byDay.at(-1).v)}).`);
+  if(pl==='tiktok'){const h={};for(const r of w){if(!r.time)continue;const k=r.time.slice(0,2);(h[k]=h[k]||[]).push(r.views)}
+    const hh=Object.entries(h).filter(([,a])=>a.length>=2).map(([k,a])=>({k,v:avg(a),n:a.length})).sort((a,b)=>b.v-a.v);
+    if(hh.length>=2)L.push(`Jam post terbaik: sekitar pukul ${hh[0].k}.00 (rata-rata ${num(hh[0].v)} view dari ${hh[0].n} postingan).`)}
+  const g={};for(const r of w){const k=r.title.trim().toLowerCase();(g[k]=g[k]||{t:r.title.trim(),a:[]}).a.push(r.views)}
+  const gs=Object.values(g).filter(x=>x.a.length>=2).sort((a,b)=>avg(b.a)-avg(a.a));
+  if(gs.length>=2)L.push(`Judul/tema yang diulang paling kuat: "${gs[0].t}" (${gs[0].a.length}x, rata-rata ${num(avg(gs[0].a))} view). Paling lemah: "${gs.at(-1).t}" (${num(avg(gs.at(-1).a))}).`);
+  const top=w.slice().sort((a,b)=>b.views-a.views).slice(0,Math.max(1,Math.round(w.length/4))),rest=w.filter(r=>!top.includes(r));
+  if(rest.length)L.push(`25% postingan teratas rata-rata ${num(avg(top.map(r=>r.views)))} view, ${(avg(top.map(r=>r.views))/Math.max(1,avg(rest.map(r=>r.views)))).toFixed(1).replace('.',',')}x lipat sisanya (${num(avg(rest.map(r=>r.views)))}). Ambil pola judul dari kelompok ini.`);
+  const fl=rows.filter(r=>r.follow>0);
+  if(fl.length){const bf=fl.slice().sort((a,b)=>b.follow-a.follow)[0];L.push(`New follower total ${num(sum(rows,r=>r.follow))}. Terbanyak dari "${bf.title}" (+${num(bf.follow)}).`)}
+  const pr=rows.filter(r=>r.pq>0||r.pay>0);
+  if(pr.length)L.push(`${pr.length} postingan dipromosikan, total biaya ${rp(sum(pr,r=>r.pay))}${sum(pr,r=>r.pay)&&sum(pr,r=>r.follow)?`, sekitar ${rp(sum(pr,r=>r.pay)/Math.max(1,sum(pr,r=>r.follow)))} per new follower`:''}.`);
+  return L;
+}
+function srcBars(rows){
+  const sr=rows.filter(r=>r.views>0&&['sFeed','sStory','sProf','sExp'].some(k=>r[k]!=null));if(!sr.length)return[];
+  const tv=Math.max(1,sum(sr,r=>r.views)),v=k=>sum(sr,r=>(r[k]||0)*r.views)/tv;
+  return[el('h3',{className:'ch',textContent:'Sumber tayangan (rata-rata)'}),el('div',{className:'hbars'},...[['sFeed','Kabar'],['sStory','Cerita'],['sProf','Profil'],['sExp','Jelajahi']].map(([k,l])=>el('div',{className:'hb'},el('span',{textContent:l}),el('div',{className:'bar'},el('i',{style:`width:${v(k)}%;background:${PCOL.instagram}`})),el('b',{textContent:v(k).toFixed(1).replace('.',',')+'%'}))))]}
+function barChart(pl,rows){
+  const data=rows.filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date)).slice(-40);
+  const W=720,H=190,pad=34,top=Math.max(1,...data.map(r=>r.views||0)),bw=(W-pad)/Math.max(1,data.length);
+  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H+24}`,class:'svgchart',role:'img','aria-label':`Views per postingan ${PN[pl]}`});
   svg.append(svgEl('line',{x1:pad,x2:W,y1:H,y2:H,stroke:'#d8d3c2'}),svgEl('text',{x:0,y:12,class:'ax'},num(top)));
-  bins.forEach((b,i)=>{let y=H;const x=pad+i*bw+bw*.15,w=bw*.7;
-    for(const [k] of PLATS){const h=(H-16)*b[k]/top;if(!h)continue;y-=h;svg.append(svgEl('rect',{x,y,width:w,height:h,fill:PCOL[k],rx:2},svgEl('title',{},`${PN[k]}: ${num(b[k])} views`)))}});
-  svg.append(svgEl('text',{x:pad,y:H+16,class:'ax'},tanggal(from)),svgEl('text',{x:W,y:H+16,class:'ax','text-anchor':'end'},tanggal(t)));
-  const withM=cur.filter(r=>r.m.views).sort((a,b)=>b.m.views-a.m.views).slice(0,5);
-  const top5=el('ol',{className:'toplist'},...withM.map(r=>el('li',{},el('button',{className:'linklike',textContent:r.name,onclick:()=>Z.open_(r.id)}),
-    el('span',{textContent:`${PN[r.pl]} · ${num(r.m.views)} views · ER ${erT(r.m)}`}))));
-  const per=el('div',{className:'tiles three'},...PLATS.map(([k,l])=>{const a=cur.filter(r=>r.pl===k);
-    return tile(l,num(a.length)+' post',`${num(V(a))} views · ER ${V(a)?(I(a)/V(a)*100).toFixed(1).replace('.',',')+'%':'-'}`)}));
-  root.replaceChildren(head('Analitik','Performa konten dari metrik yang kamu isi di menu Postingan.',
+  const av=avg(data.filter(r=>r.views).map(r=>r.views));
+  data.forEach((r,i)=>{const h=(H-18)*(r.views||0)/top;const w=Math.min(bw*.7,30);svg.append(svgEl('rect',{x:pad+i*bw+(bw-w)/2,y:H-h,width:w,height:Math.max(h,0),fill:PCOL[pl],rx:2},svgEl('title',{},`${r.title} · ${tanggal(r.date)}: ${num(r.views)} view`)))});
+  if(av){const y=H-(H-18)*av/top;svg.append(svgEl('line',{x1:pad,x2:W,y1:y,y2:y,stroke:'#b3261e','stroke-dasharray':'4 4'}),svgEl('text',{x:W,y:y-4,class:'ax','text-anchor':'end',fill:'#b3261e'},'rata-rata '+num(av)))}
+  if(data.length)svg.append(svgEl('text',{x:pad,y:H+16,class:'ax'},tanggal(data[0].date)),svgEl('text',{x:W,y:H+16,class:'ax','text-anchor':'end'},tanggal(data.at(-1).date)));
+  return svg;
+}
+function compBars(pl,rows){
+  const defs=pl==='threads'?[['likes','Like'],['comments','Balasan'],['reposts','Repost'],['shares','Share'],['follow','Mengikuti']]:pl==='instagram'?[['likes','Like'],['comments','Komen'],['pu','PU (posting ulang)'],['shares','Share'],['saves','Save'],['follow','New follower'],['visits','Kunj. profil']]:[['likes','Like'],['comments','Komen'],['shares','Share'],['saves','Save'],['follow','New follower']];
+  const vals=defs.map(([k,l])=>[l,sum(rows,r=>r[k])]),mx=Math.max(1,...vals.map(v=>v[1]));
+  return el('div',{className:'hbars'},...vals.map(([l,v])=>el('div',{className:'hb'},el('span',{textContent:l}),el('div',{className:'bar'},el('i',{style:`width:${v/mx*100}%;background:${PCOL[pl]}`})),el('b',{textContent:num(v)}))));
+}
+Z.views.analitik=()=>{
+  const root=pane('analitik'),s=ui.ana;if(!s.range||typeof s.range==='number')s.range='all';
+  const D=pdoc(),t=today(),from=s.range==='all'?'0000-01-01':addDays(t,-(+s.range)+1);
+  const pls=PLATS.filter(([k])=>s.pl==='all'||k===s.pl);
+  const rowsOf=k=>D.list.filter(r=>r.pl===k&&r.date&&r.date>=from&&r.date<=t);
+  const all=pls.flatMap(([k])=>rowsOf(k));
+  const tiles=el('div',{className:'tiles'},tile('Postingan',num(all.length),'dalam periode',true),tile('Total view',num(sum(all,r=>r.views)),`rata-rata ${num(avg(all.filter(r=>r.views).map(r=>r.views)))} / post`),
+    tile('Interaksi',num(sum(all,inter)),'like+komen+share+save+PU'),tile('Engagement rate',pct(sum(all.filter(r=>r.views),inter),sum(all,r=>r.views)),`+${num(sum(all,r=>r.follow))} follower`));
+  const secs=pls.map(([k,l])=>{const rows=rowsOf(k),an=analyse(k,rows);
+    return el('section',{className:'card2 pl'},el('div',{className:'phead2'},el('div',{},el('h2',{},el('i',{className:'dot',style:`background:${PCOL[k]}`}),l),el('p',{textContent:`${rows.length} postingan · ${num(sum(rows,r=>r.views))} view · ER ${pct(sum(rows.filter(r=>r.views),inter),sum(rows,r=>r.views))}`}))),
+      rows.length?el('div',{},el('h3',{className:'ch',textContent:'View per postingan (40 terakhir)'}),el('div',{className:'chart'},barChart(k,rows)),
+        el('h3',{className:'ch',textContent:'Total interaksi'}),compBars(k,rows),...(k==='instagram'?srcBars(rows):[]),
+        el('h3',{className:'ch',textContent:'Analisa'}),el('ul',{className:'insights'},...an.map(x=>el('li',{textContent:x})))):
+        empty(`Belum ada data ${l} di periode ini. Isi lewat menu Postingan.`))});
+  root.replaceChildren(head('Analitik','Grafik batang dan analisa otomatis per platform, dari data di menu Postingan.',
       seg([['all','Semua'],...PLATS],s.pl,v=>{s.pl=v;Z.views.analitik()}),
-      seg([[7,'7 hari'],[30,'30 hari'],[90,'3 bulan'],[365,'1 tahun']].map(([v,l])=>[String(v),l]),String(s.range),v=>{s.range=+v;Z.views.analitik()},'sm')),
-    tiles,
-    el('section',{className:'card2'},el('h2',{textContent:'Views menurut tanggal upload'}),V(cur)?el('div',{className:'chart'},svg):empty('Belum ada views di periode ini. Isi metrik lewat menu Postingan.'),
-      el('div',{className:'legend'},...PLATS.map(([k,l])=>el('span',{},el('i',{style:`background:${PCOL[k]}`}),l)))),
-    el('section',{className:'card2'},el('h2',{textContent:'Postingan terbaik'}),withM.length?top5:empty('Belum ada data.')),
-    per);
+      seg([['7','7 hari'],['30','30 hari'],['90','3 bulan'],['365','1 tahun'],['all','Semua']],String(s.range),v=>{s.range=v;Z.views.analitik()},'sm')),tiles,...secs);
 };
 
 // ===== audiens =====
