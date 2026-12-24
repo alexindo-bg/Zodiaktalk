@@ -34,19 +34,23 @@ function parseDate(v){v=String(v||'').trim();let m;
   return ''}
 function parseNum(v){v=String(v??'').replace('%','');v=String(v??'').trim();if(!v||v==='-')return null;const n=Math.round(Number(v.replace(/\./g,'').replace(/\s/g,'').replace(',','.')));return Number.isFinite(n)&&n>=0?n:null}
 const parseTime=v=>{const m=String(v||'').trim().match(/^(\d{1,2})[.:](\d{2})/);return m&&+m[1]<24?`${m[1].padStart(2,'0')}:${m[2]}`:''};
-const pdoc=()=>{const d=Store.sysGet('posts',{});return{list:Array.isArray(d.list)?d.list:[]}};
+const pdoc=()=>{const d=Store.sysGet('posts',{});const D={list:Array.isArray(d.list)?d.list:[],gone:Array.isArray(d.gone)?d.gone:[]};if(autoSync(D))Store.sysSet('posts',D);return D};
 const LIMIT=800;
 const inter=r=>sum(['likes','comments','shares','saves','reposts','pu'],k=>r[k]);
 const er=r=>r.views?inter(r)/r.views*100:null;
 const pct=(a,b,d=1)=>b?(a/b*100).toFixed(d).replace('.',',')+'%':'-';
 const sortPosts=a=>a.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||''));
-function fromProjects(D){
-  const out=[];
+// Postingan otomatis mengikuti proyek yang sudah ditandai upload; baris input manual tidak disentuh.
+function autoSync(D){
+  let ch=false;
   for(const p of Store.all()){const u=upsOf(p);
     for(const [pl] of PLATS){const r=u[pl];if(!r.date&&!Z.upCount(u,pl))continue;
-      if(D.list.some(x=>x.pid===p.id&&x.pl===pl))continue;
-      const m=r.metrics||{};out.push({id:uid(),pl,pid:p.id,title:p.name,date:r.date||'',...Object.fromEntries(['views','likes','comments','shares','saves'].filter(k=>m[k]).map(k=>[k,m[k]]))})}}
-  return out;
+      const key=p.id+'|'+pl,ex=D.list.find(x=>x.pid===p.id&&x.pl===pl);
+      if(ex){if(!ex.man){if(r.date&&ex.date!==r.date){ex.date=r.date;ch=true}if(ex.title!==p.name){ex.title=p.name;ch=true}}continue}
+      if(D.gone.includes(key)||D.list.length>=LIMIT)continue;
+      const m=r.metrics||{};
+      D.list.push({id:uid(),pl,pid:p.id,title:p.name,date:r.date||today(),...Object.fromEntries(['views','likes','comments','shares','saves'].filter(k=>m[k]).map(k=>[k,m[k]]))});ch=true}}
+  return ch;
 }
 function pasteDialog(pl,done){
   const cols=COLS[pl],d=dlg('wide');
@@ -74,7 +78,7 @@ Z.views.postingan=()=>{
   const cell=(r,[k,l,t])=>{
     const i=el('input',{className:'c-'+k,'aria-label':l});
     if(t==='d'){i.type='date';i.value=r[k]||''}else if(t==='n'||t==='p'){i.inputMode='numeric';i.value=r[k]!=null?num(r[k]):''}else{i.value=r[k]||'';if(t==='h')i.placeholder='hh:mm'}
-    i.onchange=()=>{let v=i.value;
+    i.onchange=()=>{let v=i.value;if(k==='title'||k==='date')r.man=true;
       if(t==='n'||t==='p'){v=parseNum(v);if(v!=null&&t==='p')v=Math.min(100,v);if(v==null)delete r[k];else r[k]=v;i.value=v==null?'':num(v)}
       else if(t==='h'){v=parseTime(v);if(v)r[k]=v;else delete r[k];i.value=v}
       else if(t==='d'){r[k]=v}
@@ -84,16 +88,16 @@ Z.views.postingan=()=>{
   const tb=el('table',{className:'mtable sheetin'},el('thead',{},el('tr',{},el('th',{textContent:'NO'}),...cols.map(c=>el('th',{textContent:c[1]})),el('th'))));
   const body=el('tbody');
   for(const r of mine.slice(0,s.limit))body.append(el('tr',{},el('td',{className:'no',textContent:no.get(r.id)}),...cols.map(c=>cell(r,c)),
-    el('td',{className:'acts'},r.pid&&Store.get(r.pid)?el('button',{type:'button',title:'Buka proyek',textContent:'↗',onclick:()=>Z.open_(r.pid)}):'',el('button',{type:'button',title:'Hapus baris','aria-label':'Hapus baris',textContent:'✕',onclick:()=>{D.list=D.list.filter(x=>x.id!==r.id);save();again()}}))));
+    el('td',{className:'acts'},r.pid&&Store.get(r.pid)?el('button',{type:'button',title:'Buka proyek',textContent:'↗',onclick:()=>Z.open_(r.pid)}):'',el('button',{type:'button',title:'Hapus baris','aria-label':'Hapus baris',textContent:'✕',onclick:()=>{if(r.pid)D.gone.push(r.pid+'|'+r.pl);D.list=D.list.filter(x=>x.id!==r.id);save();again()}}))));
   tb.append(body);
-  const cand=fromProjects(D).filter(x=>x.pl===s.pl);
+  const nAuto=D.list.filter(r=>r.pl===s.pl&&r.pid).length;
   const total=D.list.filter(r=>r.pl===s.pl).length;
-  root.replaceChildren(head('Postingan','Isi data tiap postingan sesuai format spreadsheet masing-masing platform. Tersimpan otomatis.',
+  root.replaceChildren(head('Postingan','Proyek yang sudah diupload muncul otomatis di sini; lengkapi angkanya atau tambah baris manual sesuai format tiap platform.',
       seg(PLATS,s.pl,v=>{s.pl=v;s.limit=50;again()})),
     el('div',{className:'mbar'},q,
       el('button',{type:'button',className:'cta',textContent:'+ Baris',onclick:()=>{if(D.list.length>=LIMIT)return alert(`Maksimal ${LIMIT} baris.`);D.list.push({id:uid(),pl:s.pl,title:'',date:today()});save();s.q='';s.limit=50;again();setTimeout(()=>$('#pane_postingan tbody tr input.c-title')?.focus(),50)}}),
       el('button',{type:'button',textContent:'Tempel dari spreadsheet',onclick:()=>pasteDialog(s.pl,again)}),
-      cand.length?el('button',{type:'button',textContent:`Ambil dari proyek (${cand.length})`,onclick:()=>{D.list.push(...cand.slice(0,Math.max(0,LIMIT-D.list.length)));save();again()}}):''),
+      nAuto?el('span',{className:'muted autonote',textContent:`${nAuto} baris otomatis dari proyek (↗)`}):''),
     mine.length?el('div',{className:'tablewrap'},tb):empty(total?'Tidak ada yang cocok.':`Belum ada data ${PN[s.pl]}. Klik "+ Baris" atau tempel dari spreadsheet.`),
     mine.length>s.limit?el('p',{className:'center'},el('button',{type:'button',textContent:`Tampilkan semua (${mine.length})`,onclick:()=>{s.limit=1e9;again()}})):'');
 };
@@ -169,7 +173,7 @@ Z.views.analitik=()=>{
         el('h3',{className:'ch',textContent:'Total interaksi'}),compBars(k,rows),...(k==='instagram'?srcBars(rows):[]),
         el('h3',{className:'ch',textContent:'Analisa'}),el('ul',{className:'insights'},...an.map(x=>el('li',{textContent:x})))):
         empty(`Belum ada data ${l} di periode ini. Isi lewat menu Postingan.`))});
-  root.replaceChildren(head('Analitik','Grafik batang dan analisa otomatis per platform, dari data di menu Postingan.',
+  root.replaceChildren(head('Analitik','Grafik batang dan analisa per platform dari proyek yang sudah diupload dan data yang kamu input manual.',
       seg([['all','Semua'],...PLATS],s.pl,v=>{s.pl=v;Z.views.analitik()}),
       seg([['7','7 hari'],['30','30 hari'],['90','3 bulan'],['365','1 tahun'],['all','Semua']],String(s.range),v=>{s.range=v;Z.views.analitik()},'sm')),tiles,...secs);
 };
